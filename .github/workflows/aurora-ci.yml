@@ -64,3 +64,9 @@ jobs:
     uses: ./.github/workflows/ci-web.yml
     with:
       release_version: ${{ needs.release-setup.outputs.release_version }}
+
+  powershell:
+    name: PowerShell
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci-powershell.yml

@@ -1,5 +1,5 @@
-﻿# Sunshine Setup Script
-# This script orchestrates the installation and uninstallation of Sunshine
+﻿# Aurora Setup Script
+# This script orchestrates the installation and uninstallation of Aurora
 # Usage: sunshine-setup.ps1 -Action [install|uninstall] [-Silent]
 
 param(
@@ -15,7 +15,7 @@ param(
 )
 
 # Constants
-$DocsUrl = "https://docs.lizardbyte.dev/projects/sunshine"
+$DocsUrl = "https://github.com/fatihbtw/Aurora#readme"
 
 # Set preference variables for output streams
 $InformationPreference = 'Continue'
@@ -204,11 +204,11 @@ function Write-LogFile {
 # If Action is not provided, prompt the user
 if (-not $Action) {
     Write-Information ""
-    Write-FramedText -Message "🔅 Sunshine Setup Script" -Level "Information" -Color "Cyan"
+    Write-FramedText -Message "🔅 Aurora Setup Script" -Level "Information" -Color "Cyan"
     Write-Information ""
     Write-LogMessage -Message "Please select an action:" -Level "Information" -Color "Yellow"
-    Write-LogMessage -Message "  1. Install Sunshine" -Level "Information" -Color "Green"
-    Write-LogMessage -Message "  2. Uninstall Sunshine" -Level "Information" -Color "Red"
+    Write-LogMessage -Message "  1. Install Aurora" -Level "Information" -Color "Green"
+    Write-LogMessage -Message "  2. Uninstall Aurora" -Level "Information" -Color "Red"
     Write-Information ""
 
     $validChoice = $false
@@ -263,7 +263,7 @@ $RootDir = Split-Path -Parent $ScriptDir
 
 # Set up transcript logging
 $timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
-$logDir = Join-Path $env:TEMP "Sunshine\logs\$Action"
+$logDir = Join-Path $env:TEMP "Aurora\logs\$Action"
 $LogPath = Join-Path $logDir "${timestamp}.log"
 
 # Ensure the log directory exists
@@ -281,18 +281,18 @@ Write-Information ""
 
 if ($Action -eq "install") {
     Write-FramedText `
-        -Message "🔅 Sunshine Installation Script" `
+        -Message "🔅 Aurora Installation Script" `
         -Level "Information" `
         -Color "Yellow"
     Write-Information ""
 
-    $totalSteps = 6
+    $totalSteps = 7
     $currentStep = 0
 
     # Reset permissions on the install directory
     $currentStep++
     Write-Progress `
-        -Activity "Installing Sunshine" `
+        -Activity "Installing Aurora" `
         -Status "Resetting permissions on installation directory" `
         -PercentComplete (($currentStep / $totalSteps) * 100)
     Write-LogMessage -Message "🔐 Resetting permissions on installation directory" -Level "Step"
@@ -359,21 +359,21 @@ if ($Action -eq "install") {
     # 1. Update PATH (add)
     $currentStep++
     Write-Progress `
-        -Activity "Installing Sunshine" `
+        -Activity "Installing Aurora" `
         -Status "Updating system PATH" `
         -PercentComplete (($currentStep / $totalSteps) * 100)
     $updatePathScript = Join-Path $RootDir "scripts\update-path.bat"
     Invoke-ScriptIfExist `
         -ScriptPath $updatePathScript `
         -Arguments "add" `
-        -Description "Adding Sunshine directories to PATH" `
+        -Description "Adding Aurora directories to PATH" `
         -Emoji "📁"
     Write-Information ""
 
     # 2. Migrate configuration
     $currentStep++
     Write-Progress `
-        -Activity "Installing Sunshine" `
+        -Activity "Installing Aurora" `
         -Status "Migrating configuration" `
         -PercentComplete (($currentStep / $totalSteps) * 100)
     $migrateConfigScript = Join-Path $RootDir "scripts\migrate-config.bat"
@@ -386,7 +386,7 @@ if ($Action -eq "install") {
     # 3. Add firewall rules
     $currentStep++
     Write-Progress `
-        -Activity "Installing Sunshine" `
+        -Activity "Installing Aurora" `
         -Status "Configuring firewall" `
         -PercentComplete (($currentStep / $totalSteps) * 100)
     $addFirewallScript = Join-Path $RootDir "scripts\add-firewall-rule.bat"
@@ -399,7 +399,7 @@ if ($Action -eq "install") {
     # 4. Install service
     $currentStep++
     Write-Progress `
-        -Activity "Installing Sunshine" `
+        -Activity "Installing Aurora" `
         -Status "Installing service" `
         -PercentComplete (($currentStep / $totalSteps) * 100)
     $installServiceScript = Join-Path $RootDir "scripts\install-service.bat"
@@ -412,7 +412,7 @@ if ($Action -eq "install") {
     # 5. Configure autostart
     $currentStep++
     Write-Progress `
-        -Activity "Installing Sunshine" `
+        -Activity "Installing Aurora" `
         -Status "Configuring autostart" `
         -PercentComplete (($currentStep / $totalSteps) * 100)
     $autostartScript = Join-Path $RootDir "scripts\autostart-service.bat"
@@ -422,8 +422,25 @@ if ($Action -eq "install") {
         -Emoji "🚀"
     Write-Information ""
 
-    Write-Progress -Activity "Installing Sunshine" -Completed
-    Write-FramedText -Message "✓ Sunshine installation completed successfully!" -Level "Success"
+    # 6. Optional Virtual Display Driver (only present when selected in the installer)
+    $currentStep++
+    Write-Progress `
+        -Activity "Installing Aurora" `
+        -Status "Installing Virtual Display Driver" `
+        -PercentComplete (($currentStep / $totalSteps) * 100)
+    $installVddScript = Join-Path $RootDir "scripts\install-vdd.bat"
+    if (Test-Path $installVddScript) {
+        Invoke-ScriptIfExist `
+            -ScriptPath $installVddScript `
+            -Description "Installing Virtual Display Driver" `
+            -Emoji "🖥️"
+    } else {
+        Write-LogMessage -Message "🖥️ Virtual Display Driver not selected, skipping" -Level "Step"
+    }
+    Write-Information ""
+
+    Write-Progress -Activity "Installing Aurora" -Completed
+    Write-FramedText -Message "✓ Aurora installation completed successfully!" -Level "Success"
 
     # Open documentation in browser (only if not running silently)
     if (-not $Silent) {
@@ -443,18 +460,33 @@ if ($Action -eq "install") {
 
 } elseif ($Action -eq "uninstall") {
     Write-FramedText `
-        -Message "🗑️  Sunshine Uninstallation Script" `
+        -Message "🗑️  Aurora Uninstallation Script" `
         -Level "Information" `
         -Color "Yellow"
     Write-Information ""
 
-    $totalSteps = 4
+    $totalSteps = 5
     $currentStep = 0
+
+    # 0. Remove the optional Virtual Display Driver if Aurora installed it
+    $currentStep++
+    Write-Progress `
+        -Activity "Uninstalling Aurora" `
+        -Status "Removing Virtual Display Driver" `
+        -PercentComplete (($currentStep / $totalSteps) * 100)
+    $uninstallVddScript = Join-Path $RootDir "scripts\uninstall-vdd.bat"
+    if (Test-Path $uninstallVddScript) {
+        Invoke-ScriptIfExist `
+            -ScriptPath $uninstallVddScript `
+            -Description "Removing Virtual Display Driver" `
+            -Emoji "🖥️"
+        Write-Information ""
+    }
 
     # 1. Delete firewall rules
     $currentStep++
     Write-Progress `
-        -Activity "Uninstalling Sunshine" `
+        -Activity "Uninstalling Aurora" `
         -Status "Removing firewall rules" `
         -PercentComplete (($currentStep / $totalSteps) * 100)
     $deleteFirewallScript = Join-Path $RootDir "scripts\delete-firewall-rule.bat"
@@ -467,7 +499,7 @@ if ($Action -eq "install") {
     # 2. Uninstall service
     $currentStep++
     Write-Progress `
-        -Activity "Uninstalling Sunshine" `
+        -Activity "Uninstalling Aurora" `
         -Status "Uninstalling service" `
         -PercentComplete (($currentStep / $totalSteps) * 100)
     $uninstallServiceScript = Join-Path $RootDir "scripts\uninstall-service.bat"
@@ -480,7 +512,7 @@ if ($Action -eq "install") {
     # 3. Restore NVIDIA preferences
     $currentStep++
     Write-Progress `
-        -Activity "Uninstalling Sunshine" `
+        -Activity "Uninstalling Aurora" `
         -Status "Restoring NVIDIA settings" `
         -PercentComplete (($currentStep / $totalSteps) * 100)
     Invoke-SunshineIfExist `
@@ -492,7 +524,7 @@ if ($Action -eq "install") {
     # 4. Update PATH (remove)
     $currentStep++
     Write-Progress `
-        -Activity "Uninstalling Sunshine" `
+        -Activity "Uninstalling Aurora" `
         -Status "Cleaning up system PATH" `
         -PercentComplete (($currentStep / $totalSteps) * 100)
     $updatePathScript = Join-Path $RootDir "scripts\update-path.bat"
@@ -503,9 +535,9 @@ if ($Action -eq "install") {
         -Emoji "📁"
     Write-Information ""
 
-    Write-Progress -Activity "Uninstalling Sunshine" -Completed
+    Write-Progress -Activity "Uninstalling Aurora" -Completed
     Write-FramedText `
-        -Message "✓ Sunshine uninstallation completed successfully!" `
+        -Message "✓ Aurora uninstallation completed successfully!" `
         -Level "Success"
 }
 

@@ -335,8 +335,8 @@ jobs:
           fi
 
           # move
-          mv ./cpack_artifacts/Sunshine.msi ../artifacts/Sunshine-${{ matrix.name }}-installer.msi
-          mv ./cpack_artifacts/Sunshine.zip ../artifacts/Sunshine-${{ matrix.name }}-lite.zip
+          mv ./cpack_artifacts/Sunshine.msi ../artifacts/Aurora-${{ matrix.name }}-installer.msi
+          mv ./cpack_artifacts/Sunshine.zip ../artifacts/Aurora-${{ matrix.name }}-lite.zip
 
       - name: Sign Windows installers
         # ARM64 is not currently supported, see https://github.com/Azure/artifact-signing-action/issues/92
@@ -429,7 +429,7 @@ jobs:
           7z -r `
             "-xr!CMakeFiles" `
             "-xr!cpack_artifacts" `
-            a "../artifacts/Sunshine-${{ matrix.name }}-debuginfo.7z" "*.dbg"
+            a "../artifacts/Aurora-${{ matrix.name }}-debuginfo.7z" "*.dbg"
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2

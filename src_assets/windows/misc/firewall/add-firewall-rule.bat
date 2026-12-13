@@ -1,9 +1,9 @@
 @echo off
 
-rem Get sunshine root directory
+rem Get Aurora root directory
 for %%I in ("%~dp0\..") do set "ROOT_DIR=%%~fI"
 
-set RULE_NAME=Sunshine
+set RULE_NAME=Aurora
 set PROGRAM_BIN="%ROOT_DIR%\sunshine.exe"
 
 rem Add the rule

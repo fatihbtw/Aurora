@@ -9,50 +9,47 @@
                       Target="[INSTALL_ROOT]sunshine.exe"
                       Arguments="--shortcut"
                       WorkingDirectory="INSTALL_ROOT"/>
-            <RegistryValue Root="HKCU" Key="Software\LizardByte\Sunshine" Name="installed_root" Type="integer" Value="1" KeyPath="yes"/>
+            <RegistryValue Root="HKCU" Key="Software\Aurora" Name="installed_root" Type="integer" Value="1" KeyPath="yes"/>
         </Component>
-        <Directory Id="ProgramMenuSubfolder" Name="LizardByte">
-            <Directory Id="ProgramMenuSunshineFolder" Name="Aurora">
-                <Component Id="ApplicationShortcut" Guid="*">
-                    <Shortcut Id="ApplicationStartMenuShortcut"
-                              Name="Aurora"
-                              Description="Aurora Game Stream Host"
-                              Target="[INSTALL_ROOT]sunshine.exe"
-                              Arguments="--shortcut"
-                              WorkingDirectory="INSTALL_ROOT"/>
-                    <RemoveFolder Id="CleanUpShortCut" Directory="ProgramMenuSunshineFolder" On="uninstall"/>
-                    <RemoveFolder Id="CleanUpShortCutParent" Directory="ProgramMenuSubfolder" On="uninstall"/>
-                    <RegistryValue Root="HKCU" Key="Software\LizardByte\Sunshine" Name="installed" Type="integer" Value="1" KeyPath="yes"/>
-                </Component>
-                <Component Id="DocumentationShortcut" Guid="*">
-                    <util:InternetShortcut Id="DocumentationLink"
-                                           Name="Sunshine Documentation"
-                                           Target="https://docs.lizardbyte.dev/projects/sunshine"
-                                           Type="url"/>
-                    <RemoveFolder Id="CleanUpDocsShortCut" Directory="ProgramMenuSunshineFolder" On="uninstall"/>
-                    <RegistryValue Root="HKCU" Key="Software\LizardByte\Sunshine" Name="docs_shortcut" Type="integer" Value="1" KeyPath="yes"/>
-                </Component>
-                <Component Id="WebsiteShortcut" Guid="*">
-                    <util:InternetShortcut Id="WebsiteLink"
-                                           Name="LizardByte Web Site"
-                                           Target="https://app.lizardbyte.dev"
-                                           Type="url"/>
-                    <RemoveFolder Id="CleanUpWebsiteShortCut" Directory="ProgramMenuSunshineFolder" On="uninstall"/>
-                    <RegistryValue Root="HKCU" Key="Software\LizardByte\Sunshine" Name="website_shortcut" Type="integer" Value="1" KeyPath="yes"/>
-                </Component>
-                <Component Id="SupportShortcut" Guid="*">
-                    <util:InternetShortcut Id="SupportLink"
-                                           Name="LizardByte Support"
-                                           Target="https://app.lizardbyte.dev/support"
-                                           Type="url"/>
-                    <RemoveFolder Id="CleanUpSupportShortCut" Directory="ProgramMenuSunshineFolder" On="uninstall"/>
-                    <RegistryValue Root="HKCU" Key="Software\LizardByte\Sunshine" Name="support_shortcut" Type="integer" Value="1" KeyPath="yes"/>
-                </Component>
-            </Directory>
+        <Directory Id="ProgramMenuSunshineFolder" Name="Aurora">
+            <Component Id="ApplicationShortcut" Guid="*">
+                <Shortcut Id="ApplicationStartMenuShortcut"
+                          Name="Aurora"
+                          Description="Aurora Game Stream Host"
+                          Target="[INSTALL_ROOT]sunshine.exe"
+                          Arguments="--shortcut"
+                          WorkingDirectory="INSTALL_ROOT"/>
+                <RemoveFolder Id="CleanUpShortCut" Directory="ProgramMenuSunshineFolder" On="uninstall"/>
+                <RegistryValue Root="HKCU" Key="Software\Aurora" Name="installed" Type="integer" Value="1" KeyPath="yes"/>
+            </Component>
+            <Component Id="DocumentationShortcut" Guid="*">
+                <util:InternetShortcut Id="DocumentationLink"
+                                       Name="Aurora Documentation"
+                                       Target="https://github.com/fatihbtw/Aurora#readme"
+                                       Type="url"/>
+                <RemoveFolder Id="CleanUpDocsShortCut" Directory="ProgramMenuSunshineFolder" On="uninstall"/>
+                <RegistryValue Root="HKCU" Key="Software\Aurora" Name="docs_shortcut" Type="integer" Value="1" KeyPath="yes"/>
+            </Component>
+            <Component Id="WebsiteShortcut" Guid="*">
+                <util:InternetShortcut Id="WebsiteLink"
+                                       Name="Aurora on GitHub"
+                                       Target="https://github.com/fatihbtw/Aurora"
+                                       Type="url"/>
+                <RemoveFolder Id="CleanUpWebsiteShortCut" Directory="ProgramMenuSunshineFolder" On="uninstall"/>
+                <RegistryValue Root="HKCU" Key="Software\Aurora" Name="website_shortcut" Type="integer" Value="1" KeyPath="yes"/>
+            </Component>
+            <Component Id="SupportShortcut" Guid="*">
+                <util:InternetShortcut Id="SupportLink"
+                                       Name="Aurora Support"
+                                       Target="https://github.com/fatihbtw/Aurora/issues"
+                                       Type="url"/>
+                <RemoveFolder Id="CleanUpSupportShortCut" Directory="ProgramMenuSunshineFolder" On="uninstall"/>
+                <RegistryValue Root="HKCU" Key="Software\Aurora" Name="support_shortcut" Type="integer" Value="1" KeyPath="yes"/>
+            </Component>
         </Directory>
     </StandardDirectory>
 
-    <!-- Install: Run sunshine-setup.ps1 with -Action install, add -Silent if UILevel <= 3 (silent/basic UI) -->
+    <!-- Install: Run the Aurora setup script (sunshine-setup.ps1) with -Action install, add -Silent if UILevel <= 3 (silent/basic UI) -->
     <CustomAction Id="CA_SunshineInstall" Directory="INSTALL_ROOT" ExeCommand="powershell.exe -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALL_ROOT]scripts\sunshine-setup.ps1&quot; -Action install" Execute="deferred" Return="ignore" Impersonate="no" />
     <CustomAction Id="CA_SunshineInstallSilent" Directory="INSTALL_ROOT" ExeCommand="powershell.exe -WindowStyle Hidden -NoProfile -ExecutionPolicy Bypass -File &quot;[INSTALL_ROOT]scripts\sunshine-setup.ps1&quot; -Action install -Silent" Execute="deferred" Return="ignore" Impersonate="no" />
 

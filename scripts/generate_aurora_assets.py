@@ -166,7 +166,7 @@ def save_ico(svg, path, sizes=(16, 24, 32, 48, 64, 128, 256)):
                     append_images=images[:-1])
 
 
-def dmg_background(path, width=953, height=504):
+def night_sky(width, height):
     """Night sky with soft aurora curtains, no text."""
     y, x = np.mgrid[0:height, 0:width].astype(np.float32)
     sky_top = np.array([22, 24, 43], np.float32)
@@ -192,8 +192,52 @@ def dmg_background(path, width=953, height=504):
     stars = rng.random((height, width)) > 0.9985
     img[stars] = np.maximum(img[stars], 200)
     pixels = np.clip(img, 0, 255).astype(np.uint8)
-    out = Image.fromarray(pixels, "RGB").filter(ImageFilter.GaussianBlur(0.6))
-    out.save(path, quality=90)
+    return Image.fromarray(pixels, "RGB").filter(ImageFilter.GaussianBlur(0.6))
+
+
+def dmg_background(path, width=953, height=504):
+    night_sky(width, height).save(path, quality=90)
+
+
+def wordmark_svg(width, height, size):
+    """Large "Aurora" lettering in the logo colours."""
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}"
+    viewBox="0 0 {width} {height}">
+  <defs>
+    <linearGradient id="text" x1="0" y1="0" x2="{width}" y2="0"
+        gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7CF5CC"/>
+      <stop offset="0.6" stop-color="#8FD8FF"/>
+      <stop offset="1" stop-color="#C9B8FF"/>
+    </linearGradient>
+  </defs>
+  <text x="{width / 2}" y="{height * 0.72}" text-anchor="middle"
+      font-family="DejaVu Sans, Arial, sans-serif" font-weight="bold"
+      font-size="{size}" letter-spacing="{size * 0.06}"
+      fill="url(#text)">AURORA</text>
+</svg>"""
+
+
+def store_art(path, width, height, logo_size, text_size=None):
+    """Branding image: night sky, centred logo and optional wordmark."""
+    canvas = night_sky(width, height).convert("RGBA")
+    logo = render(logo_svg("Aurora"), logo_size)
+    top = (height - logo_size) // 2
+    if text_size:
+        top = int(height * 0.42) - logo_size // 2
+    canvas.alpha_composite(logo, ((width - logo_size) // 2, top))
+    if text_size:
+        band = int(text_size * 1.6)
+        data = cairosvg.svg2png(
+            bytestring=wordmark_svg(width, band, text_size).encode())
+        text = Image.open(io.BytesIO(data)).convert("RGBA")
+        canvas.alpha_composite(text, (0, top + logo_size + text_size // 4))
+    canvas = canvas.convert("RGB")
+    if path.suffix == ".png":
+        canvas.save(path)
+    else:
+        canvas.save(path, quality=90)
 
 
 def icns(svg, path):
@@ -230,6 +274,11 @@ def main():
     (MACOS / "sunshine-icon.svg").write_text(app_icon)
     icns(app_icon, MACOS / "build/sunshine.icns")
     dmg_background(MACOS / "build/sunshine-background-72dpi.jpg")
+
+    branding = REPO / "branding"
+    store_art(branding / "github/banner.jpg", 1280, 640, 300, 72)
+    store_art(branding / "ms-store/box-art.png", 1080, 1080, 520)
+    store_art(branding / "ms-store/poster-art.png", 720, 1080, 380, 84)
 
 
 if __name__ == "__main__":
