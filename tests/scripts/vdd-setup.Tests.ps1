@@ -2,7 +2,7 @@ BeforeAll {
     $script:miscDir = Join-Path $PSScriptRoot "..\..\src_assets\windows\misc"
     $script:vddScript = Join-Path $script:miscDir "vdd\vdd-setup.ps1"
 
-    function Get-ParseErrors {
+    function Get-ScriptParseError {
         param([string]$Path)
 
         $tokens = $null
@@ -18,7 +18,7 @@ BeforeAll {
 
 Describe "vdd-setup.ps1" {
     It "parses without syntax errors" {
-        Get-ParseErrors -Path $script:vddScript | Should -BeNullOrEmpty
+        Get-ScriptParseError -Path $script:vddScript | Should -BeNullOrEmpty
     }
 
     It "requires a valid action" {
@@ -44,6 +44,6 @@ Describe "vdd-setup.ps1" {
 
 Describe "sunshine-setup.ps1" {
     It "parses without syntax errors" {
-        Get-ParseErrors -Path (Join-Path $script:miscDir "sunshine-setup.ps1") | Should -BeNullOrEmpty
+        Get-ScriptParseError -Path (Join-Path $script:miscDir "sunshine-setup.ps1") | Should -BeNullOrEmpty
     }
 }
