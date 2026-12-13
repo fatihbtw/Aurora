@@ -24,11 +24,11 @@ async function mountHome(platform, { vigembus = { installed: true, version_compa
     if (url === './api/logs') {
       return { text: async () => '' }
     }
-    if (url === 'https://api.github.com/repos/SunshineStream/Sunshine/releases/latest') {
-      return { json: async () => ({ tag_name: 'v2026.927.1200' }) }
+    if (url === 'https://api.github.com/repos/fatihbtw/Aurora/releases/latest') {
+      return { ok: true, json: async () => ({ tag_name: 'v2026.927.1200' }) }
     }
-    if (url === 'https://api.github.com/repos/SunshineStream/Sunshine/releases') {
-      return { json: async () => [{ tag_name: 'v2026.927.1200', prerelease: true }] }
+    if (url === 'https://api.github.com/repos/fatihbtw/Aurora/releases') {
+      return { ok: true, json: async () => [{ tag_name: 'v2026.927.1200', prerelease: true }] }
     }
     throw new Error(`Unexpected fetch: ${url}`)
   }))

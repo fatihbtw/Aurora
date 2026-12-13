@@ -572,6 +572,7 @@
   import Checkbox from './Checkbox.vue'
   import { apiFetch } from './fetch_utils'
   import SunshineVersion from './sunshine_version'
+  import { fetchLatestRelease } from './aurora_release'
   import { Modal } from 'bootstrap/dist/js/bootstrap'
   import {
     ArrowDown,
@@ -785,10 +786,7 @@
           this.version = new SunshineVersion(null, r.version);
         });
 
-      fetch("https://api.github.com/repos/SunshineStream/Sunshine/releases/latest")
-        .then((r) => r.json())
-        .then((r) => this.githubVersion = new SunshineVersion(r, null))
-        .catch((e) => console.error(e));
+      fetchLatestRelease().then((release) => this.githubVersion = release);
     },
     methods: {
       newApp() {
