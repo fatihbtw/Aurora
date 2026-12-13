@@ -9,7 +9,9 @@
 // standard includes
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <charconv>
+#include <chrono>
 #include <filesystem>
 #include <format>
 #include <fstream>
@@ -62,6 +64,7 @@
 #include "system_tray.h"
 #include "utility.h"
 #include "uuid.h"
+#include "web_auth.h"
 
 using namespace std::literals;
 
@@ -571,7 +574,8 @@ namespace confighttp {
     BOOST_LOG(debug) << "DESTINATION :: "sv << request->path;
 
     for (auto &[name, val] : request->header) {
-      BOOST_LOG(debug) << name << " -- " << (name == "Authorization" ? "CREDENTIALS REDACTED" : val);
+      const bool secret = boost::iequals(name, "Authorization") || boost::iequals(name, "Cookie");
+      BOOST_LOG(debug) << name << " -- " << (secret ? "CREDENTIALS REDACTED" : val);
     }
 
     BOOST_LOG(debug) << " [--] "sv;
@@ -612,9 +616,38 @@ namespace confighttp {
     tree["status"] = false;
     tree["error"] = "Unauthorized";
 
+    // No WWW-Authenticate header on purpose: it would make browsers show their own login popup
+    // instead of the Web UI login page. Scripts can still send Basic credentials preemptively.
     const SimpleWeb::CaseInsensitiveMultimap headers {
       {"Content-Type", "application/json"},
-      {"WWW-Authenticate", R"(Basic realm="Sunshine Gamestream Host", charset="UTF-8")"},
+      {"X-Frame-Options", "DENY"},
+      {"Content-Security-Policy", "frame-ancestors 'none';"}
+    };
+
+    response->write(code, tree.dump(), headers);
+  }
+
+  /**
+   * @brief Send a 429 Too Many Requests response after too many failed logins.
+   * @param response The HTTP response object.
+   * @param request The HTTP request object.
+   * @param retry_after Time until the client may try again.
+   */
+  void send_too_many_requests(const resp_https_t &response, const req_https_t &request, const std::chrono::seconds retry_after) {
+    auto address = net::addr_to_normalized_string(request->remote_endpoint().address());
+    BOOST_LOG(warning) << "Web UI: ["sv << address << "] -- too many failed logins, locked for "sv << retry_after.count() << 's';
+
+    constexpr auto code = SimpleWeb::StatusCode::client_error_too_many_requests;
+
+    nlohmann::json tree;
+    tree["status_code"] = code;
+    tree["status"] = false;
+    tree["error"] = "Too many failed login attempts";
+    tree["retry_after"] = retry_after.count();
+
+    const SimpleWeb::CaseInsensitiveMultimap headers {
+      {"Content-Type", "application/json"},
+      {"Retry-After", std::to_string(retry_after.count())},
       {"X-Frame-Options", "DENY"},
       {"Content-Security-Policy", "frame-ancestors 'none';"}
     };
@@ -645,47 +678,119 @@ namespace confighttp {
    * @param request The HTTP request object.
    * @return True if the user is authenticated, false otherwise.
    */
-  bool authenticate(const resp_https_t &response, const req_https_t &request) {
-    auto address = net::addr_to_normalized_string(request->remote_endpoint().address());
+  std::string url_encode(const std::string_view value) {
+    constexpr std::string_view digits = "0123456789ABCDEF";
+    std::string out;
+    out.reserve(value.size());
+    for (const char c : value) {
+      if (const auto u = static_cast<unsigned char>(c); std::isalnum(u) || c == '-' || c == '_' || c == '.' || c == '~' || c == '/') {
+        out.push_back(c);
+      } else {
+        out.push_back('%');
+        out.push_back(digits[u >> 4]);
+        out.push_back(digits[u & 0x0F]);
+      }
+    }
+    return out;
+  }
+
+  bool check_credentials(const std::string_view username, const std::string &password) {
+    const auto hash = util::hex(crypto::hash(password + config::sunshine.salt)).to_string();
+    // Evaluate both checks so the response time does not reveal whether the username was right.
+    const bool username_ok = boost::iequals(username, config::sunshine.username);
+    const bool password_ok = web_auth::constant_time_equals(hash, config::sunshine.password);
+    return username_ok && password_ok;
+  }
+
+  std::optional<web_auth::session_t> get_session(const req_https_t &request) {
+    const auto cookie = request->header.find("Cookie");
+    if (cookie == request->header.end()) {
+      return std::nullopt;
+    }
+    const auto token = web_auth::get_cookie(cookie->second, web_auth::SESSION_COOKIE_NAME);
+    if (!token) {
+      return std::nullopt;
+    }
+    auto session = web_auth::sessions().validate(*token);
+    // A session only stays valid while the user it was issued for is still the configured user.
+    if (!session || !boost::iequals(session->username, config::sunshine.username)) {
+      return std::nullopt;
+    }
+    return session;
+  }
+
+  auth_check_t check_auth(const req_https_t &request) {
+    const auto address = net::addr_to_normalized_string(request->remote_endpoint().address());
 
     if (const auto ip_type = net::from_address(address); ip_type > http::origin_web_ui_allowed) {
-      BOOST_LOG(info) << "Web UI: ["sv << address << "] -- denied"sv;
-      response->write(SimpleWeb::StatusCode::client_error_forbidden);
-      return false;
+      return {auth_status_e::forbidden};
     }
 
-    // If credentials are shown, redirect the user to a /welcome page
     if (config::sunshine.username.empty()) {
-      send_redirect(response, request, "/welcome");
-      return false;
+      return {auth_status_e::needs_setup};
     }
 
-    auto fg = util::fail_guard([&]() {
-      send_unauthorized(response, request);
-    });
+    if (get_session(request)) {
+      return {auth_status_e::authorized};
+    }
 
+    // Fall back to HTTP Basic credentials so scripts and API clients keep working.
     const auto auth = request->header.find("authorization");
     if (auth == request->header.end()) {
-      return false;
+      return {auth_status_e::unauthorized};
     }
 
-    const auto &rawAuth = auth->second;
-    auto authData = SimpleWeb::Crypto::Base64::decode(rawAuth.substr("Basic "sv.length()));
-
-    const auto index = static_cast<int>(authData.find(':'));
-    if (index >= authData.size() - 1) {
-      return false;
+    if (const auto retry_after = web_auth::login_limiter().retry_after(address)) {
+      return {auth_status_e::rate_limited, *retry_after};
     }
 
-    const auto username = authData.substr(0, index);
-    const auto password = authData.substr(index + 1);
-
-    if (const auto hash = util::hex(crypto::hash(password + config::sunshine.salt)).to_string(); !boost::iequals(username, config::sunshine.username) || hash != config::sunshine.password) {
-      return false;
+    const std::string_view raw_auth = auth->second;
+    bool valid = false;
+    if (raw_auth.starts_with("Basic "sv)) {
+      const auto auth_data = SimpleWeb::Crypto::Base64::decode(std::string {raw_auth.substr("Basic "sv.length())});
+      // Require a separator and a non-empty password.
+      if (const auto index = auth_data.find(':'); index != std::string::npos && index + 1 < auth_data.size()) {
+        valid = check_credentials(std::string_view {auth_data}.substr(0, index), auth_data.substr(index + 1));
+      }
     }
 
-    fg.disable();
-    return true;
+    if (!valid) {
+      web_auth::login_limiter().record_failure(address);
+      return {auth_status_e::unauthorized};
+    }
+
+    web_auth::login_limiter().record_success(address);
+    return {auth_status_e::authorized};
+  }
+
+  bool authenticate(const resp_https_t &response, const req_https_t &request) {
+    const auto result = check_auth(request);
+    if (result.status == auth_status_e::authorized) {
+      return true;
+    }
+    send_auth_failure(response, request, result);
+    return false;
+  }
+
+  void send_auth_failure(const resp_https_t &response, const req_https_t &request, const auth_check_t &result) {
+    switch (result.status) {
+      case auth_status_e::authorized:
+        return;
+      case auth_status_e::forbidden:
+        BOOST_LOG(info) << "Web UI: ["sv << net::addr_to_normalized_string(request->remote_endpoint().address()) << "] -- denied"sv;
+        response->write(SimpleWeb::StatusCode::client_error_forbidden);
+        return;
+      case auth_status_e::needs_setup:
+        // If no credentials are set yet, redirect the user to the /welcome page
+        send_redirect(response, request, "/welcome");
+        return;
+      case auth_status_e::rate_limited:
+        send_too_many_requests(response, request, result.retry_after);
+        return;
+      case auth_status_e::unauthorized:
+        send_unauthorized(response, request);
+        return;
+    }
   }
 
   /**
@@ -766,6 +871,11 @@ namespace confighttp {
    * @return A unique identifier based on username or IP address.
    */
   std::string get_client_id(const req_https_t &request) {
+    // Prefer the user of a logged in session
+    if (const auto session = get_session(request)) {
+      return session->username;
+    }
+
     // Try to use the authenticated username as client ID
     if (const auto auth = request->header.find("authorization"); !config::sunshine.username.empty() && auth != request->header.end()) {
       if (const auto &rawAuth = auth->second; rawAuth.rfind("Basic "sv, 0) == 0) {
@@ -931,8 +1041,16 @@ namespace confighttp {
       return;
     }
 
-    if (require_auth && !authenticate(response, request)) {
-      return;
+    if (require_auth) {
+      // Browsers that are not logged in are sent to the login page instead of an error response.
+      if (const auto result = check_auth(request); result.status == auth_status_e::unauthorized) {
+        const std::string location = std::string {"/login?redirect="} + url_encode(request->path);
+        send_redirect(response, request, location.c_str());
+        return;
+      } else if (result.status != auth_status_e::authorized) {
+        send_auth_failure(response, request, result);
+        return;
+      }
     }
 
     print_req(request);
@@ -1072,6 +1190,143 @@ namespace confighttp {
     nlohmann::json output_tree;
     output_tree["csrf_token"] = token;
     send_response(response, output_tree);
+  }
+
+  /**
+   * @brief Serve the login page, or redirect if logging in is not needed.
+   * @param response The HTTP response object.
+   * @param request The HTTP request object.
+   */
+  void getLoginPage(const resp_https_t &response, const req_https_t &request) {
+    if (config::sunshine.username.empty()) {
+      send_redirect(response, request, "/welcome");
+      return;
+    }
+    if (get_session(request)) {
+      send_redirect(response, request, "/");
+      return;
+    }
+    getPage(response, request, false, false);
+  }
+
+  /**
+   * @brief Log in with username and password and start a cookie based session.
+   * The body for the post request should be JSON serialized in the following format:
+   * @code{.json}
+   * {
+   *   "username": "<username>",
+   *   "password": "<password>",
+   *   "remember": true
+   * }
+   * @endcode
+   * With `remember` set, the session lasts 30 days and survives closing the browser.
+   * Otherwise it ends when the browser is closed, or after 24 hours at the latest.
+   *
+   * @param response The HTTP response object.
+   * @param request The HTTP request object.
+   *
+   * @api_examples{/api/login|:| POST|:| {"username":"admin","password":"admin","remember":true}}
+   */
+  void login(const resp_https_t &response, const req_https_t &request) {
+    if (!check_content_type(response, request, "application/json")) {
+      return;
+    }
+
+    const auto address = net::addr_to_normalized_string(request->remote_endpoint().address());
+    if (const auto ip_type = net::from_address(address); ip_type > http::origin_web_ui_allowed) {
+      BOOST_LOG(info) << "Web UI: ["sv << address << "] -- denied"sv;
+      response->write(SimpleWeb::StatusCode::client_error_forbidden);
+      return;
+    }
+
+    if (config::sunshine.username.empty()) {
+      bad_request(response, "No credentials configured");
+      return;
+    }
+
+    if (!validate_csrf_token(response, request, address)) {
+      return;
+    }
+
+    print_req(request);
+
+    if (const auto retry_after = web_auth::login_limiter().retry_after(address)) {
+      send_too_many_requests(response, request, *retry_after);
+      return;
+    }
+
+    std::string username;
+    std::string password;
+    bool remember = false;
+    try {
+      std::stringstream ss;
+      ss << request->content.rdbuf();
+      const nlohmann::json input_tree = nlohmann::json::parse(ss);
+      username = input_tree.at("username").get<std::string>();
+      password = input_tree.at("password").get<std::string>();
+      remember = input_tree.value("remember", false);
+    } catch (const std::exception &e) {
+      BOOST_LOG(warning) << "Login: "sv << e.what();
+      bad_request(response, "Invalid login request");
+      return;
+    }
+
+    if (password.empty() || !check_credentials(username, password)) {
+      web_auth::login_limiter().record_failure(address);
+      BOOST_LOG(warning) << "Web UI: ["sv << address << "] -- failed login"sv;
+      send_unauthorized(response, request);
+      return;
+    }
+
+    web_auth::login_limiter().record_success(address);
+    const auto token = web_auth::sessions().create(config::sunshine.username, remember);
+    BOOST_LOG(info) << "Web UI: ["sv << address << "] -- logged in"sv << (remember ? " (remembered)"sv : ""sv);
+
+    nlohmann::json output_tree;
+    output_tree["status"] = true;
+    output_tree["remember"] = remember;
+
+    const SimpleWeb::CaseInsensitiveMultimap headers {
+      {"Content-Type", "application/json"},
+      {"Set-Cookie", web_auth::build_session_cookie(token, remember)},
+      {"Cache-Control", "no-store"},
+      {"X-Frame-Options", "DENY"},
+      {"Content-Security-Policy", "frame-ancestors 'none';"}
+    };
+    response->write(SimpleWeb::StatusCode::success_ok, output_tree.dump(), headers);
+  }
+
+  /**
+   * @brief End the current session and remove the session cookie.
+   * @param response The HTTP response object.
+   * @param request The HTTP request object.
+   *
+   * @api_examples{/api/logout|:| POST|:| null}
+   */
+  void logout(const resp_https_t &response, const req_https_t &request) {
+    if (!validate_csrf_token(response, request, get_client_id(request))) {
+      return;
+    }
+
+    print_req(request);
+
+    if (const auto cookie = request->header.find("Cookie"); cookie != request->header.end()) {
+      if (const auto token = web_auth::get_cookie(cookie->second, web_auth::SESSION_COOKIE_NAME)) {
+        web_auth::sessions().revoke(*token);
+      }
+    }
+
+    nlohmann::json output_tree;
+    output_tree["status"] = true;
+
+    const SimpleWeb::CaseInsensitiveMultimap headers {
+      {"Content-Type", "application/json"},
+      {"Set-Cookie", web_auth::build_clear_cookie()},
+      {"Cache-Control", "no-store"},
+      {"X-Frame-Options", "DENY"},
+      {"Content-Security-Policy", "frame-ancestors 'none';"}
+    };
+    response->write(SimpleWeb::StatusCode::success_ok, output_tree.dump(), headers);
   }
 
   /**
@@ -1862,13 +2117,14 @@ namespace confighttp {
       if (newUsername.empty()) {
         errors.emplace_back("Invalid Username");
       } else {
-        auto hash = util::hex(crypto::hash(password + config::sunshine.salt)).to_string();
-        if (config::sunshine.username.empty() || (boost::iequals(username, config::sunshine.username) && hash == config::sunshine.password)) {
+        if (config::sunshine.username.empty() || check_credentials(username, password)) {
           if (newPassword.empty() || newPassword != confirmPassword) {
             errors.emplace_back("Password Mismatch");
           } else {
             http::save_user_creds(config::sunshine.credentials_file, newUsername, newPassword);
             http::reload_user_creds(config::sunshine.credentials_file);
+            // Changed credentials end every session, so all browsers have to log in again.
+            web_auth::sessions().revoke_all();
             output_tree["status"] = true;
           }
         } else {
@@ -2555,6 +2811,9 @@ namespace confighttp {
 
     https_server_t server {config::nvhttp.cert, config::nvhttp.pkey};
 
+    // Keep Web UI sessions next to the credentials so logins survive restarts
+    web_auth::sessions().set_file(fs::path(config::sunshine.credentials_file).parent_path() / "web_sessions.json");
+
     // Helper to create SPA entry handlers without repeating the signature
     auto page_handler = [](bool require_auth = true, bool redirect_if_username = false) {
       return [require_auth, redirect_if_username](const resp_https_t &response, const req_https_t &request) {
@@ -2574,6 +2833,7 @@ namespace confighttp {
     server.default_resource["GET"] = getFallbackPage;
 
     // Public SPA routes with authentication behavior that differs from the default fallback
+    server.resource["^/login/?$"]["GET"] = getLoginPage;
     server.resource["^/logout/?$"]["GET"] = page_handler(false);
     server.resource["^/welcome/?$"]["GET"] = page_handler(false, true);
 
@@ -2597,6 +2857,8 @@ namespace confighttp {
     server.resource["^/api/pin$"]["DELETE"] = cancelPairing;
     server.resource["^/api/pin$"]["GET"] = getPendingPairings;
     server.resource["^/api/pin$"]["POST"] = savePin;
+    server.resource["^/api/login$"]["POST"] = login;
+    server.resource["^/api/logout$"]["POST"] = logout;
     server.resource["^/api/logs$"]["GET"] = getLogs;
     server.resource["^/api/reset-display-device-persistence$"]["POST"] = resetDisplayDevicePersistence;
     server.resource["^/api/reset-portal-token$"]["POST"] = resetPortalToken;

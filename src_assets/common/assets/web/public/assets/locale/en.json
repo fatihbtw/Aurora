@@ -571,6 +571,21 @@
     "toggle_theme": "Theme",
     "troubleshoot": "Troubleshooting"
   },
+  "login": {
+    "hide_password": "Hide password",
+    "invalid_credentials": "Wrong username or password.",
+    "locked": "Too many failed attempts. Please try again in {minutes} minute(s).",
+    "logged_out": "You have been logged out.",
+    "missing_fields": "Please enter your username and password.",
+    "network_error": "Could not reach the server. Please check your connection.",
+    "remember": "Stay logged in",
+    "remember_desc": "Keeps you logged in on this device for 30 days and remembers your username. Your browser can save the password.",
+    "server_error": "Login failed because of a server error.",
+    "show_password": "Show password",
+    "submit": "Log In",
+    "subtitle": "Log in to manage your game stream host.",
+    "title": "Welcome back"
+  },
   "logout": {
     "logged_out": "Logged Out",
     "logged_out_desc": "You have successfully logged out.",
@@ -583,7 +598,7 @@
     "new_username_desc": "If not specified, the username will not change",
     "password_change": "Password Change",
     "password_change_desc": "Update the username and password used to sign in to the Sunshine web UI. You'll need to sign in again after changing them.",
-    "success_msg": "Password has been changed successfully! This page will reload soon, your browser will ask you for the new credentials."
+    "success_msg": "Password has been changed successfully! All sessions were ended, you will be asked to log in again shortly."
   },
   "pin": {
     "cancel_failure": "The pairing request could not be cancelled",
@@ -790,6 +805,6 @@
     "create_creds_alert": "The credentials below are needed to access Sunshine's Web UI. Keep them safe, since you will never see them again!",
     "greeting": "Welcome to Sunshine!",
     "login": "Login",
-    "welcome_success": "This page will reload soon, your browser will ask you for the new credentials"
+    "welcome_success": "Your credentials have been saved. You will be taken to the login page shortly."
   }
 }

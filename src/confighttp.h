@@ -5,9 +5,11 @@
 #pragma once
 
 // standard includes
+#include <chrono>
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -18,6 +20,7 @@
 
 // local includes
 #include "thread_safe.h"
+#include "web_auth.h"
 
 /**
  * @def WEB_DIR
@@ -41,6 +44,75 @@ namespace confighttp {
   void send_unauthorized(const resp_https_t &response, const req_https_t &request);
   void send_redirect(const resp_https_t &response, const req_https_t &request, const char *path);
   bool authenticate(const resp_https_t &response, const req_https_t &request);
+
+  /**
+   * @brief Outcome of checking whether a request may use the Web UI.
+   */
+  enum class auth_status_e {
+    authorized,  ///< Valid session cookie or Basic credentials.
+    forbidden,  ///< The client address is not allowed to use the Web UI.
+    needs_setup,  ///< No credentials have been configured yet.
+    unauthorized,  ///< No or wrong credentials.
+    rate_limited,  ///< Too many failed logins from this address.
+  };
+
+  /**
+   * @brief Result of an authentication check.
+   */
+  struct auth_check_t {
+    auth_status_e status;  ///< Outcome of the check.
+    std::chrono::seconds retry_after {0};  ///< Lockout time left when rate limited.
+  };
+
+  /**
+   * @brief Check a request for a valid session cookie or Basic credentials without sending a response.
+   *
+   * @param request The HTTP request object.
+   * @return The outcome of the check.
+   */
+  auth_check_t check_auth(const req_https_t &request);
+
+  /**
+   * @brief Send the error response that matches a failed authentication check.
+   *
+   * @param response The HTTP response object.
+   * @param request The HTTP request object.
+   * @param result The failed check.
+   */
+  void send_auth_failure(const resp_https_t &response, const req_https_t &request, const auth_check_t &result);
+
+  /**
+   * @brief Check a username and password against the configured Web UI credentials.
+   *
+   * The username is compared case-insensitively and the password hash in constant time.
+   *
+   * @param username Username to check.
+   * @param password Plain text password to check.
+   * @return True if both are correct.
+   */
+  bool check_credentials(std::string_view username, const std::string &password);
+
+  /**
+   * @brief Get the valid Web UI session a request belongs to.
+   *
+   * @param request The HTTP request object.
+   * @return The session, or an empty optional if the request has no valid session cookie.
+   */
+  std::optional<web_auth::session_t> get_session(const req_https_t &request);
+
+  /**
+   * @brief Percent-encode a URL path for use in a query parameter.
+   *
+   * @param value Path to encode. Unreserved characters and `/` are kept.
+   * @return The encoded path.
+   */
+  std::string url_encode(std::string_view value);
+
+  void send_too_many_requests(const resp_https_t &response, const req_https_t &request, std::chrono::seconds retry_after);
+  void getLoginPage(const resp_https_t &response, const req_https_t &request);
+  void login(const resp_https_t &response, const req_https_t &request);
+  void logout(const resp_https_t &response, const req_https_t &request);
+  void savePassword(const resp_https_t &response, const req_https_t &request);
   void not_found(const resp_https_t &response, const std::string &error_message = "Not Found");
   void bad_request(const resp_https_t &response, const std::string &error_message = "Bad Request");
   /**
