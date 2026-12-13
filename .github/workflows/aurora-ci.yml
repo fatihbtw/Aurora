@@ -1,0 +1,66 @@
+---
+# Lean CI for the Aurora fork: builds and tests Windows, Linux and the Web UI
+# without the upstream release, publishing and signing infrastructure.
+name: Aurora CI
+permissions: {}
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  release-setup:
+    name: Version
+    outputs:
+      release_commit: ${{ steps.version.outputs.release_commit }}
+      release_version: ${{ steps.version.outputs.release_version }}
+    permissions: {}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Compute version
+        id: version
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          # yyyy.mdd.hhmmss like upstream, from the current UTC time
+          version="$(date -u +%Y).$(date -u +%-m%d).$(date -u +%-H%M%S)"
+          echo "release_version=${version}" >> "${GITHUB_OUTPUT}"
+          echo "release_commit=${GITHUB_SHA}" >> "${GITHUB_OUTPUT}"
+          echo "Aurora build ${version} (run ${RUN_NUMBER}) for ${GITHUB_SHA}" >> "${GITHUB_STEP_SUMMARY}"
+
+  build-windows:
+    name: Windows
+    needs: release-setup
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci-windows.yml
+    with:
+      publish_release: ${{ format('{0}', 'false') }}
+      release_commit: ${{ needs.release-setup.outputs.release_commit }}
+      release_version: ${{ needs.release-setup.outputs.release_version }}
+
+  build-linux:
+    name: Linux
+    needs: release-setup
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci-linux.yml
+    with:
+      release_commit: ${{ needs.release-setup.outputs.release_commit }}
+      release_version: ${{ needs.release-setup.outputs.release_version }}
+
+  web-ui:
+    name: Web UI
+    needs: release-setup
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci-web.yml
+    with:
+      release_version: ${{ needs.release-setup.outputs.release_version }}

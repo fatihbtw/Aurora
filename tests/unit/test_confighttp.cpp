@@ -835,9 +835,8 @@ TEST_F(ConfigHttpTest, AuthenticateRejectsNoAuth) {
   const auto response = client->request("GET", "/auth-test");
   ASSERT_EQ(response->status_code, "401 Unauthorized");
 
-  // Check for WWW-Authenticate header
-  const auto www_auth = response->header.find("WWW-Authenticate");
-  ASSERT_NE(www_auth, response->header.end());
+  // No WWW-Authenticate challenge, so browsers show the login page instead of their own popup
+  ASSERT_EQ(response->header.find("WWW-Authenticate"), response->header.end());
 }
 
 // Test: confighttp::authenticate() accepts valid credentials
