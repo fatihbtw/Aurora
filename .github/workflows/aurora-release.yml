@@ -67,6 +67,10 @@ jobs:
           mkdir -p release
           find downloads -type f \( -name 'Aurora-*-installer.msi' -o -name 'Aurora-*-lite.zip' \
             -o -name '*.AppImage' \) -exec cp {} release/ \;
+          for file in release/Sunshine_*.AppImage; do
+            [ -e "${file}" ] || continue
+            mv "${file}" "release/Aurora_${file#release/Sunshine_}"
+          done
           (cd release && sha256sum -- * > SHA256SUMS.txt)
           ls -la release
 
