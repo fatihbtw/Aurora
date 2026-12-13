@@ -137,8 +137,12 @@ TEST(WebAuthSessionStoreTest, PersistsSessionsWithoutRawTokens) {
     token = store.create("admin", true, test_now);
   }
 
-  std::ifstream in(file);
-  const std::string contents((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+  std::string contents;
+  {
+    // Close the file before it is removed; Windows cannot delete files that are still open.
+    std::ifstream in(file);
+    contents.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+  }
   EXPECT_EQ(contents.find(token), std::string::npos);
   EXPECT_NE(contents.find("admin"), std::string::npos);
 
