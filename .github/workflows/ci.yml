@@ -2,11 +2,8 @@
 name: CI
 permissions: {}
 
+# Upstream release pipeline. Aurora builds with aurora-ci.yml; this one only runs on request.
 on:
-  pull_request:
-  push:
-    branches:
-      - master
   workflow_dispatch:
 
 concurrency:
