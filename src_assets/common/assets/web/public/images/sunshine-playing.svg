@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"
+    viewBox="0 0 256 256">
   <title>Aurora (playing)</title>
   <defs>
-    <linearGradient id="aurora" x1="40" y1="220" x2="216" y2="40" gradientUnits="userSpaceOnUse">
+    <linearGradient id="aurora" x1="40" y1="220" x2="216" y2="40"
+        gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#1FE0A0"/>
       <stop offset="0.55" stop-color="#1FB4EA"/>
       <stop offset="1" stop-color="#7D5BFF"/>
     </linearGradient>
-    <linearGradient id="wave" x1="40" y1="0" x2="220" y2="0" gradientUnits="userSpaceOnUse">
+    <linearGradient id="wave" x1="40" y1="0" x2="220" y2="0"
+        gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#7D5BFF"/>
       <stop offset="1" stop-color="#C04DFF"/>
     </linearGradient>
@@ -16,5 +19,5 @@
     <path d="M52 214 L128 48 L204 214" fill="none" stroke="url(#aurora)" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/>
     <path d="M44 166 C 80 132, 112 188, 148 160 S 196 136, 216 150" fill="none" stroke="url(#wave)" stroke-width="22" stroke-linecap="round"/>
   </g>
-  <path d="M150 136 L232 186 L150 236 Z" fill="#22C55E" stroke="#FFFFFF" stroke-width="10" stroke-linejoin="round" paint-order="stroke"/>
+  <g fill="#22C55E" stroke="#FFFFFF" stroke-width="10" paint-order="stroke"><path d="M150 136 L232 186 L150 236 Z" stroke-linejoin="round"/></g>
 </svg>

@@ -1,19 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- macOS app icon source. The mark matches ../../sunshine.svg. -->
-<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256">
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024"
+    viewBox="0 0 256 256">
   <title>Aurora macOS app icon</title>
   <desc>Aurora logo on a borderless night-sky tile.</desc>
   <defs>
-    <linearGradient id="aurora" x1="40" y1="220" x2="216" y2="40" gradientUnits="userSpaceOnUse">
+    <linearGradient id="aurora" x1="40" y1="220" x2="216" y2="40"
+        gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#1FE0A0"/>
       <stop offset="0.55" stop-color="#1FB4EA"/>
       <stop offset="1" stop-color="#7D5BFF"/>
     </linearGradient>
-    <linearGradient id="wave" x1="40" y1="0" x2="220" y2="0" gradientUnits="userSpaceOnUse">
+    <linearGradient id="wave" x1="40" y1="0" x2="220" y2="0"
+        gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#7D5BFF"/>
       <stop offset="1" stop-color="#C04DFF"/>
     </linearGradient>
-    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="256" gradientUnits="userSpaceOnUse">
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="256"
+        gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#16182B"/>
       <stop offset="1" stop-color="#0B0C16"/>
     </linearGradient>
