@@ -560,6 +560,21 @@
     "toggle_theme": "Erscheinungsbild",
     "troubleshoot": "Fehlerbehebung"
   },
+  "login": {
+    "hide_password": "Passwort verbergen",
+    "invalid_credentials": "Benutzername oder Passwort ist falsch.",
+    "locked": "Zu viele Fehlversuche. Bitte in {minutes} Minute(n) erneut versuchen.",
+    "logged_out": "Du wurdest abgemeldet.",
+    "missing_fields": "Bitte Benutzername und Passwort eingeben.",
+    "network_error": "Server nicht erreichbar. Bitte Verbindung prüfen.",
+    "remember": "Angemeldet bleiben",
+    "remember_desc": "Hält dich auf diesem Gerät 30 Tage angemeldet und merkt sich deinen Benutzernamen. Das Passwort kann dein Browser speichern.",
+    "server_error": "Anmeldung wegen eines Serverfehlers fehlgeschlagen.",
+    "show_password": "Passwort anzeigen",
+    "submit": "Anmelden",
+    "subtitle": "Melde dich an, um deinen Streaming-Host zu verwalten.",
+    "title": "Willkommen zurück"
+  },
   "logout": {
     "logged_out": "Abgemeldet",
     "logged_out_desc": "Sie haben sich erfolgreich abgemeldet.",
@@ -572,7 +587,7 @@
     "new_username_desc": "Wenn nicht angegeben, wird der Benutzername nicht geändert",
     "password_change": "Passwortänderung",
     "password_change_desc": "Aktualisiere den Benutzernamen und das Passwort, mit dem du dich im Sunshine Web UI einloggst. Du musst dich erneut anmelden, nachdem du sie geändert hast.",
-    "success_msg": "Passwort wurde erfolgreich geändert! Diese Seite wird bald neu geladen, Ihr Browser wird Sie nach den neuen Zugangsdaten fragen."
+    "success_msg": "Das Passwort wurde geändert! Alle Sitzungen wurden beendet, du wirst gleich zur erneuten Anmeldung weitergeleitet."
   },
   "pin": {
     "cancel_failure": "Die Paaranfrage konnte nicht abgebrochen werden",
@@ -779,6 +794,6 @@
     "create_creds_alert": "Die unten angegebenen Anmeldedaten werden benötigt, um auf das Webinterface von Sunshine zuzugreifen. Halten Sie sie sicher, da Sie sie nie wieder sehen werden!",
     "greeting": "Willkommen bei Sunshine!",
     "login": "Anmelden",
-    "welcome_success": "Diese Seite wird bald neu geladen, Ihr Browser wird Sie nach den neuen Anmeldeinformationen fragen"
+    "welcome_success": "Deine Zugangsdaten wurden gespeichert. Du wirst gleich zur Anmeldeseite weitergeleitet."
   }
 }

@@ -85,6 +85,7 @@
 import { CircleUserRound, Home, Info, Layers, Lock, LogOut, Settings, Shield, Star } from '@lucide/vue'
 import ThemeToggle from './ThemeToggle.vue'
 import Notification from './Notification.vue'
+import { logout } from './fetch_utils'
 
 export default {
   components: {
@@ -102,20 +103,7 @@ export default {
   },
   methods: {
     logout() {
-      const cacheBuster = Date.now().toString()
-      const logoutPageUrl = new URL('/logout', globalThis.location.href)
-      const request = new XMLHttpRequest()
-      const finish = () => {
-        globalThis.location.replace(logoutPageUrl.toString())
-      }
-
-      request.open('GET', '/', true, 'sunshine-logout', cacheBuster)
-      request.setRequestHeader('Cache-Control', 'no-store')
-      request.onload = finish
-      request.onerror = finish
-      request.ontimeout = finish
-      request.timeout = 5000
-      request.send()
+      return logout()
     }
   }
 }

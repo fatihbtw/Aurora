@@ -2,8 +2,18 @@
 
 Sunshine has a RESTful API which can be used to interact with the service.
 
-Unless otherwise specified, authentication is required for all API calls. You can authenticate using
-basic authentication with the admin username and password.
+Unless otherwise specified, authentication is required for all API calls. You can authenticate in two ways:
+
+- **Session cookie** (used by the Web UI): log in with `POST /api/login`. The response sets an
+  `aurora_session` cookie (`HttpOnly`, `Secure`, `SameSite=Strict`) that authenticates later requests.
+  With `"remember": true` the session lasts 30 days, otherwise it ends when the browser is closed
+  (after 24 hours at the latest). `POST /api/logout` ends the session. Changing the credentials ends all sessions.
+- **Basic authentication** with the admin username and password, sent with every request
+  (e.g. `curl -u user:pass`). The server no longer sends a `WWW-Authenticate` challenge, so clients
+  have to send the credentials preemptively.
+
+After 5 failed logins within 15 minutes (login page or Basic authentication), the client address is locked
+out for 15 minutes and receives `429 Too Many Requests` with a `Retry-After` header.
 
 ## CSRF Protection
 
@@ -33,6 +43,12 @@ curl -u user:pass -H "X-CSRF-Token: your_token_here" \
 @htmlonly
 <script src="api.js"></script>
 @endhtmlonly
+
+## POST /api/login
+@copydoc confighttp::login()
+
+## POST /api/logout
+@copydoc confighttp::logout()
 
 ## GET /api/csrf-token
 @copydoc confighttp::getCSRFToken()

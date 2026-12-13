@@ -35,6 +35,7 @@
 #include <src/nvhttp.h>
 #include <src/process.h>
 #include <src/utility.h>
+#include <src/web_auth.h>
 
 #ifdef SUNSHINE_BUILD_PORTAL
   #include <src/platform/linux/misc.h>
@@ -137,6 +138,10 @@ protected:
     saved_salt = config::sunshine.salt;
     saved_locale = config::sunshine.locale;
     saved_csrf_allowed_origins = config::sunshine.csrf_allowed_origins;
+
+    // Start every test without sessions or failed logins left over from other tests
+    web_auth::sessions().set_file({});
+    web_auth::login_limiter().reset();
 
     // Set up test credentials
     config::sunshine.username = "testuser";
@@ -344,6 +349,10 @@ protected:
     server->resource["^/pairing-test$"]["GET"] = confighttp::getPendingPairings;
     server->resource["^/pairing-test$"]["POST"] = confighttp::savePin;
     server->resource["^/portal-token-reset-test$"]["POST"] = confighttp::resetPortalToken;
+    server->resource["^/login$"]["GET"] = confighttp::getLoginPage;
+    server->resource["^/api/login$"]["POST"] = confighttp::login;
+    server->resource["^/api/logout$"]["POST"] = confighttp::logout;
+    server->resource["^/api/password$"]["POST"] = confighttp::savePassword;
     server->resource["^/api/apps$"]["POST"] = confighttp::saveApp;
     server->default_resource["GET"] = confighttp::getFallbackPage;
 
@@ -381,6 +390,8 @@ protected:
     confighttp::reset_virtual_input_license_status_provider_for_testing();
     confighttp::reset_permission_statuses_for_testing();
     confighttp::reset_portal_token_path_provider_for_testing();
+    web_auth::sessions().revoke_all();
+    web_auth::login_limiter().reset();
 
     config::sunshine.username = saved_username;
     config::sunshine.password = saved_password;
@@ -402,6 +413,36 @@ protected:
 
   static std::string create_auth_header(const std::string &username, const std::string &password) {
     return "Basic " + SimpleWeb::Crypto::Base64::encode(username + ":" + password);
+  }
+
+  /**
+   * @brief Log in through POST /api/login.
+   *
+   * @param username Username to send.
+   * @param password Password to send.
+   * @param remember Value of the "remember me" flag.
+   * @return The login response.
+   */
+  std::shared_ptr<SimpleWeb::Client<SimpleWeb::HTTPS>::Response> login(const std::string &username, const std::string &password, const bool remember = false) {
+    SimpleWeb::CaseInsensitiveMultimap headers;
+    headers.emplace("Content-Type", "application/json");
+    const nlohmann::json body {{"username", username}, {"password", password}, {"remember", remember}};
+    return client->request("POST", "/api/login", body.dump(), headers);
+  }
+
+  /**
+   * @brief Extract the "name=value" part of the session cookie a response sets.
+   *
+   * @param response Response with a Set-Cookie header.
+   * @return The cookie pair, suitable for a Cookie request header.
+   */
+  static std::string session_cookie_pair(const std::shared_ptr<SimpleWeb::Client<SimpleWeb::HTTPS>::Response> &response) {
+    const auto set_cookie = response->header.find("Set-Cookie");
+    EXPECT_NE(set_cookie, response->header.end());
+    if (set_cookie == response->header.end()) {
+      return {};
+    }
+    return set_cookie->second.substr(0, set_cookie->second.find(';'));
   }
 
   /**
@@ -561,14 +602,13 @@ TEST_P(AuthenticatedConfigHttpEndpointTest, RejectsUnauthenticatedRequest) {
   const auto &request = GetParam();
   const auto response = client->request(request.method, request.path, request.body);
   ASSERT_EQ(response->status_code, "401 Unauthorized");
-  EXPECT_NE(response->header.find("WWW-Authenticate"), response->header.end());
+  EXPECT_EQ(response->header.find("WWW-Authenticate"), response->header.end());
 }
 
 INSTANTIATE_TEST_SUITE_P(
   ConfigHttpEndpoints,
   AuthenticatedConfigHttpEndpointTest,
   testing::Values(
-    endpoint_request_t {"Page", "GET", "/page-test", ""},
     endpoint_request_t {"CsrfToken", "GET", "/csrf-token-test", ""},
     endpoint_request_t {"BrowseDirectory", "GET", "/browse-test", ""},
     endpoint_request_t {"PairingList", "GET", "/pairing-test", ""},
@@ -895,10 +935,8 @@ TEST_F(ConfigHttpTest, SendUnauthorizedResponse) {
   const auto response = client->request("GET", "/unauthorized-test");
   ASSERT_EQ(response->status_code, "401 Unauthorized");
 
-  // Check for WWW-Authenticate header
-  const auto www_auth = response->header.find("WWW-Authenticate");
-  ASSERT_NE(www_auth, response->header.end());
-  ASSERT_TRUE(www_auth->second.find("Basic realm") != std::string::npos);
+  // No WWW-Authenticate header, so browsers show the login page instead of their own popup
+  ASSERT_EQ(response->header.find("WWW-Authenticate"), response->header.end());
 
   // Check security headers
   assert_security_headers(response);
@@ -1173,6 +1211,253 @@ TEST_F(ConfigHttpTest, GetPageNoRedirectWhenUsernameEmpty) {
 
   // Restore username
   config::sunshine.username = saved;
+}
+
+TEST_F(ConfigHttpTest, GetPageRedirectsBrowsersWithoutLoginToLoginPage) {
+  const auto response = client->request("GET", "/page-test");
+  ASSERT_EQ(response->status_code, "307 Temporary Redirect");
+
+  const auto location = response->header.find("Location");
+  ASSERT_NE(location, response->header.end());
+  EXPECT_EQ(location->second, "/login?redirect=/page-test");
+}
+
+TEST_F(ConfigHttpTest, GetPageRejectsWrongBasicCredentialsWithLoginRedirect) {
+  SimpleWeb::CaseInsensitiveMultimap headers;
+  headers.emplace("Authorization", create_auth_header("testuser", "wrong"));
+
+  const auto response = client->request("GET", "/page-test", "", headers);
+  ASSERT_EQ(response->status_code, "307 Temporary Redirect");
+}
+
+TEST_F(ConfigHttpTest, GetPageReportsLockoutInsteadOfRedirect) {
+  for (int i = 0; i < web_auth::MAX_FAILED_LOGINS; ++i) {
+    ASSERT_EQ(login("testuser", "wrong")->status_code, "401 Unauthorized");
+  }
+
+  SimpleWeb::CaseInsensitiveMultimap headers;
+  headers.emplace("Authorization", create_auth_header("testuser", "testpass"));
+  const auto response = client->request("GET", "/page-test", "", headers);
+  ASSERT_EQ(response->status_code, "429 Too Many Requests");
+}
+
+TEST_F(ConfigHttpTest, LoginSetsHardenedSessionCookieThatAuthenticates) {
+  const auto response = login("TestUser", "testpass");
+  ASSERT_EQ(response->status_code, "200 OK");
+  assert_security_headers(response);
+
+  const auto set_cookie = response->header.find("Set-Cookie");
+  ASSERT_NE(set_cookie, response->header.end());
+  EXPECT_TRUE(set_cookie->second.starts_with("aurora_session="));
+  EXPECT_TRUE(set_cookie->second.contains("HttpOnly"));
+  EXPECT_TRUE(set_cookie->second.contains("Secure"));
+  EXPECT_TRUE(set_cookie->second.contains("SameSite=Strict"));
+  EXPECT_FALSE(set_cookie->second.contains("Max-Age"));
+  EXPECT_FALSE(nlohmann::json::parse(response->content.string()).at("remember").get<bool>());
+
+  SimpleWeb::CaseInsensitiveMultimap headers;
+  headers.emplace("Cookie", "theme=dark; " + session_cookie_pair(response));
+  const auto auth_response = client->request("GET", "/auth-test", "", headers);
+  ASSERT_EQ(auth_response->status_code, "200 OK");
+  EXPECT_EQ(auth_response->content.string(), "authenticated");
+
+  const auto page_response = client->request("GET", "/page-test", "", headers);
+  ASSERT_EQ(page_response->status_code, "200 OK");
+}
+
+TEST_F(ConfigHttpTest, LoginWithRememberCreatesPersistentCookie) {
+  const auto response = login("testuser", "testpass", true);
+  ASSERT_EQ(response->status_code, "200 OK");
+
+  const auto set_cookie = response->header.find("Set-Cookie");
+  ASSERT_NE(set_cookie, response->header.end());
+  EXPECT_TRUE(set_cookie->second.contains("Max-Age=2592000"));
+  EXPECT_TRUE(nlohmann::json::parse(response->content.string()).at("remember").get<bool>());
+}
+
+TEST_F(ConfigHttpTest, LoginRejectsWrongCredentialsWithoutBrowserPopup) {
+  for (const auto &[username, password] : {std::pair {"testuser", "wrong"}, std::pair {"other", "testpass"}, std::pair {"testuser", ""}}) {
+    const auto response = login(username, password);
+    ASSERT_EQ(response->status_code, "401 Unauthorized");
+    EXPECT_EQ(response->header.find("Set-Cookie"), response->header.end());
+    EXPECT_EQ(response->header.find("WWW-Authenticate"), response->header.end());
+  }
+  EXPECT_EQ(web_auth::sessions().size(), 0);
+}
+
+TEST_F(ConfigHttpTest, LoginLocksOutAfterTooManyFailures) {
+  for (int i = 0; i < web_auth::MAX_FAILED_LOGINS; ++i) {
+    ASSERT_EQ(login("testuser", "wrong")->status_code, "401 Unauthorized");
+  }
+
+  // Even the right password is refused while locked out
+  const auto response = login("testuser", "testpass");
+  ASSERT_EQ(response->status_code, "429 Too Many Requests");
+  const auto retry_after = response->header.find("Retry-After");
+  ASSERT_NE(retry_after, response->header.end());
+  EXPECT_GT(std::stoi(retry_after->second), 0);
+  EXPECT_GT(nlohmann::json::parse(response->content.string()).at("retry_after").get<int>(), 0);
+}
+
+TEST_F(ConfigHttpTest, SuccessfulLoginClearsFailedAttempts) {
+  for (int i = 0; i < web_auth::MAX_FAILED_LOGINS - 1; ++i) {
+    ASSERT_EQ(login("testuser", "wrong")->status_code, "401 Unauthorized");
+  }
+  ASSERT_EQ(login("testuser", "testpass")->status_code, "200 OK");
+  ASSERT_EQ(login("testuser", "wrong")->status_code, "401 Unauthorized");
+  ASSERT_EQ(login("testuser", "testpass")->status_code, "200 OK");
+}
+
+TEST_F(ConfigHttpTest, BasicAuthCountsTowardsLockout) {
+  SimpleWeb::CaseInsensitiveMultimap bad_headers;
+  bad_headers.emplace("Authorization", create_auth_header("testuser", "wrong"));
+  for (int i = 0; i < web_auth::MAX_FAILED_LOGINS; ++i) {
+    ASSERT_EQ(client->request("GET", "/auth-test", "", bad_headers)->status_code, "401 Unauthorized");
+  }
+
+  SimpleWeb::CaseInsensitiveMultimap good_headers;
+  good_headers.emplace("Authorization", create_auth_header("testuser", "testpass"));
+  ASSERT_EQ(client->request("GET", "/auth-test", "", good_headers)->status_code, "429 Too Many Requests");
+}
+
+TEST_F(ConfigHttpTest, BasicAuthRejectsMalformedHeaders) {
+  const std::array<std::string, 3> values {"Bearer abc", "Basic " + SimpleWeb::Crypto::Base64::encode("testuser"), "Basic " + SimpleWeb::Crypto::Base64::encode("testuser:")};
+  for (const auto &value : values) {
+    SimpleWeb::CaseInsensitiveMultimap headers;
+    headers.emplace("Authorization", value);
+    ASSERT_EQ(client->request("GET", "/auth-test", "", headers)->status_code, "401 Unauthorized");
+  }
+}
+
+TEST_F(ConfigHttpTest, LoginRejectsMalformedRequests) {
+  SimpleWeb::CaseInsensitiveMultimap headers;
+  headers.emplace("Content-Type", "application/json");
+  const std::array<std::string, 3> bodies {"not json", R"({"username":"testuser"})", R"({"username":"testuser","password":"testpass","remember":"yes"})"};
+  for (const auto &body : bodies) {
+    const auto response = client->request("POST", "/api/login", body, headers);
+    ASSERT_EQ(response->status_code, "400 Bad Request");
+    EXPECT_TRUE(response->content.string().contains("Invalid login request"));
+  }
+
+  const auto wrong_type = client->request("POST", "/api/login", R"({"username":"testuser","password":"testpass"})");
+  ASSERT_EQ(wrong_type->status_code, "400 Bad Request");
+}
+
+TEST_F(ConfigHttpTest, LoginRequiresConfiguredCredentials) {
+  config::sunshine.username = "";
+  const auto response = login("testuser", "testpass");
+  ASSERT_EQ(response->status_code, "400 Bad Request");
+  EXPECT_TRUE(response->content.string().contains("No credentials configured"));
+}
+
+TEST_F(ConfigHttpTest, LoginRejectsCrossOriginRequests) {
+  SimpleWeb::CaseInsensitiveMultimap headers;
+  headers.emplace("Content-Type", "application/json");
+  headers.emplace("Origin", "https://example.invalid");
+  const auto response = client->request("POST", "/api/login", R"({"username":"testuser","password":"testpass"})", headers);
+  ASSERT_EQ(response->status_code, "400 Bad Request");
+  EXPECT_EQ(web_auth::sessions().size(), 0);
+}
+
+TEST_F(ConfigHttpTest, LogoutEndsSessionAndClearsCookie) {
+  const auto login_response = login("testuser", "testpass", true);
+  ASSERT_EQ(login_response->status_code, "200 OK");
+
+  SimpleWeb::CaseInsensitiveMultimap headers;
+  headers.emplace("Cookie", session_cookie_pair(login_response));
+  const auto logout_response = client->request("POST", "/api/logout", "", headers);
+  ASSERT_EQ(logout_response->status_code, "200 OK");
+
+  const auto set_cookie = logout_response->header.find("Set-Cookie");
+  ASSERT_NE(set_cookie, logout_response->header.end());
+  EXPECT_TRUE(set_cookie->second.contains("Max-Age=0"));
+
+  ASSERT_EQ(client->request("GET", "/auth-test", "", headers)->status_code, "401 Unauthorized");
+}
+
+TEST_F(ConfigHttpTest, LogoutWithoutSessionStillClearsCookie) {
+  const auto response = client->request("POST", "/api/logout");
+  ASSERT_EQ(response->status_code, "200 OK");
+  EXPECT_NE(response->header.find("Set-Cookie"), response->header.end());
+}
+
+TEST_F(ConfigHttpTest, SessionEndsWhenConfiguredUserChanges) {
+  const auto login_response = login("testuser", "testpass");
+  SimpleWeb::CaseInsensitiveMultimap headers;
+  headers.emplace("Cookie", session_cookie_pair(login_response));
+
+  config::sunshine.username = "someoneelse";
+  ASSERT_EQ(client->request("GET", "/auth-test", "", headers)->status_code, "401 Unauthorized");
+}
+
+TEST_F(ConfigHttpTest, SessionCookieIsUsedAsCsrfClientId) {
+  const auto login_response = login("testuser", "testpass");
+  SimpleWeb::CaseInsensitiveMultimap headers;
+  headers.emplace("Cookie", session_cookie_pair(login_response));
+
+  const auto token_response = client->request("GET", "/csrf-token-test", "", headers);
+  ASSERT_EQ(token_response->status_code, "200 OK");
+  const auto csrf_token = nlohmann::json::parse(token_response->content.string()).at("csrf_token").get<std::string>();
+
+  headers.emplace("Origin", "https://example.invalid");
+  headers.emplace("X-CSRF-Token", csrf_token);
+  ASSERT_EQ(client->request("POST", "/csrf-validate-test", "", headers)->status_code, "200 OK");
+}
+
+TEST_F(ConfigHttpTest, LoginPageIsPublicAndRedirectsWhenNotNeeded) {
+  const auto page = client->request("GET", "/login");
+  ASSERT_EQ(page->status_code, "200 OK");
+  EXPECT_TRUE(page->content.string().contains("Test Page Content"));
+
+  const auto login_response = login("testuser", "testpass");
+  SimpleWeb::CaseInsensitiveMultimap headers;
+  headers.emplace("Cookie", session_cookie_pair(login_response));
+  const auto logged_in = client->request("GET", "/login", "", headers);
+  ASSERT_EQ(logged_in->status_code, "307 Temporary Redirect");
+  EXPECT_EQ(logged_in->header.find("Location")->second, "/");
+
+  config::sunshine.username = "";
+  const auto setup = client->request("GET", "/login");
+  ASSERT_EQ(setup->status_code, "307 Temporary Redirect");
+  EXPECT_EQ(setup->header.find("Location")->second, "/welcome");
+}
+
+TEST_F(ConfigHttpTest, PasswordChangeEndsAllSessions) {
+  const auto saved_credentials_file = config::sunshine.credentials_file;
+  const auto credentials_file = test_web_dir / "credentials.json";
+  std::filesystem::remove(credentials_file);
+  config::sunshine.credentials_file = credentials_file.string();
+
+  const auto login_response = login("testuser", "testpass", true);
+  SimpleWeb::CaseInsensitiveMultimap cookie_headers;
+  cookie_headers.emplace("Cookie", session_cookie_pair(login_response));
+  ASSERT_EQ(client->request("GET", "/auth-test", "", cookie_headers)->status_code, "200 OK");
+
+  SimpleWeb::CaseInsensitiveMultimap headers = cookie_headers;
+  headers.emplace("Content-Type", "application/json");
+  const nlohmann::json body {
+    {"currentUsername", "testuser"},
+    {"currentPassword", "testpass"},
+    {"newUsername", "testuser"},
+    {"newPassword", "newpass"},
+    {"confirmNewPassword", "newpass"},
+  };
+  const auto response = client->request("POST", "/api/password", body.dump(), headers);
+  ASSERT_EQ(response->status_code, "200 OK");
+
+  EXPECT_EQ(web_auth::sessions().size(), 0);
+  EXPECT_EQ(client->request("GET", "/auth-test", "", cookie_headers)->status_code, "401 Unauthorized");
+  EXPECT_EQ(login("testuser", "newpass")->status_code, "200 OK");
+
+  config::sunshine.credentials_file = saved_credentials_file;
+  std::filesystem::remove(credentials_file);
+}
+
+TEST(ConfigHttpUrlEncodeTest, KeepsPathCharactersAndEncodesTheRest) {
+  EXPECT_EQ(confighttp::url_encode("/config"), "/config");
+  EXPECT_EQ(confighttp::url_encode("/a b?c=d&e"), "/a%20b%3Fc%3Dd%26e");
+  EXPECT_EQ(confighttp::url_encode("/Ä"), "/%C3%84");
+  EXPECT_EQ(confighttp::url_encode(""), "");
 }
 
 // Test: browser routes fall back to the SPA entry document
