@@ -81,8 +81,8 @@ const themeColors = {
     textMuted: 'rgb(108, 117, 125)',
     primary: 'rgb(13, 110, 253)',
     onPrimary: 'rgb(255, 255, 255)',
-    navbarText: 'rgb(89, 68, 0)',
-    navbarTextMuted: 'rgb(127, 97, 0)',
+    navbarText: 'rgb(234, 251, 245)',
+    navbarTextMuted: 'rgba(234, 251, 245, 0.8)',
   },
   dark: {
     background: 'rgb(33, 37, 41)',
@@ -94,8 +94,8 @@ const themeColors = {
     textMuted: 'rgb(173, 181, 189)',
     primary: 'rgb(13, 110, 253)',
     onPrimary: 'rgb(255, 255, 255)',
-    navbarText: 'rgb(89, 68, 0)',
-    navbarTextMuted: 'rgb(127, 97, 0)',
+    navbarText: 'rgb(234, 251, 245)',
+    navbarTextMuted: 'rgba(234, 251, 245, 0.8)',
   },
 }
 

@@ -133,6 +133,7 @@
   import Navbar from './Navbar.vue'
   import ResourceCard from './ResourceCard.vue'
   import SunshineVersion from './sunshine_version'
+  import { fetchLatestPreRelease, fetchLatestRelease } from './aurora_release'
   import {
     AlertCircle,
     AlertTriangle,
@@ -154,7 +155,7 @@
     sanitize: false
   });
 
-  console.log("Hello, Sunshine!")
+  console.log("Hello, Aurora!")
   export default {
     components: {
       Navbar,
@@ -199,9 +200,9 @@
           console.error('Failed to fetch permission status:', e);
         }
         console.log("Version: ", this.version.version)
-        this.githubVersion = new SunshineVersion(await fetch("https://api.github.com/repos/SunshineStream/Sunshine/releases/latest").then((r) => r.json()), null);
+        this.githubVersion = await fetchLatestRelease();
         console.log("GitHub Version: ", this.githubVersion.version)
-        this.preReleaseVersion = new SunshineVersion((await fetch("https://api.github.com/repos/SunshineStream/Sunshine/releases").then((r) => r.json())).find(release => release.prerelease), null);
+        this.preReleaseVersion = await fetchLatestPreRelease();
         console.log("Pre-Release Version: ", this.preReleaseVersion.version)
 
         // Windows gamepads use the free ViGEmBus driver; check that it is installed.
