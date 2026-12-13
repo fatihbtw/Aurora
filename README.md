@@ -17,9 +17,14 @@ What Aurora changes compared to Sunshine:
 * **Completely free**: no paid drivers and no license management. Windows gamepads use the free
   [ViGEmBus](https://github.com/nefarius/ViGEmBus/releases/latest) driver.
 * **Own name and logo.**
+* **Optional Virtual Display Driver** in the Windows installer: select "Virtual Display Driver" under "Tools" to get a
+  virtual monitor for streaming without a physical display or HDMI dummy plug. It uses the free
+  [Virtual Display Driver](https://github.com/VirtualDrivers/Virtual-Display-Driver) and is not installed by default.
+  Its settings live in `C:\VirtualDisplayDriver\vdd_settings.xml`.
 
-Aurora still installs to the same folders and uses the same configuration files as Sunshine, so an existing Sunshine
-installation keeps its settings and paired clients when it is replaced by Aurora.
+On Windows, Aurora installs to `C:\Program Files\Aurora`. The installer replaces an existing Sunshine (or older
+Aurora) installation and copies its configuration from `C:\Program Files\Sunshine\config`, so settings and paired
+clients are kept. The old folder can be deleted afterwards.
 
 Builds are created by the [Aurora CI](https://github.com/fatihbtw/Aurora/actions/workflows/aurora-ci.yml): open the
 latest successful run and download the `build-Windows-AMD64` artifact for the Windows installer. Most of the

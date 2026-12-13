@@ -42,6 +42,60 @@ install(DIRECTORY "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/misc/firewall/"
         DESTINATION "scripts"
         COMPONENT firewall)
 
+# Optional Virtual Display Driver (https://github.com/VirtualDrivers/Virtual-Display-Driver, MIT)
+# installed with NefCon (https://github.com/nefarius/nefcon, MIT). Both are downloaded at configure time.
+option(AURORA_BUNDLE_VDD "Bundle the optional Virtual Display Driver in the Windows installer" ON)
+if(AURORA_BUNDLE_VDD)
+    set(AURORA_VDD_VERSION "25.7.23")
+    set(AURORA_NEFCON_VERSION "1.14.0")
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64")
+        set(AURORA_VDD_ARCH "ARM64")
+        set(AURORA_VDD_SHA256 "dcd487161469c726bab60f174a7e7f70ee02afd437cad0d5c0e6755953de5a25")
+    else()
+        set(AURORA_VDD_ARCH "x86")  # the upstream x86 package contains the x64 driver
+        set(AURORA_VDD_SHA256 "e24210692b442b39af763536330ce78b423f19342b7a7792c26de3944e418b3a")
+    endif()
+    set(AURORA_NEFCON_SHA256 "a15557da24a9efca203158de3b43b0eaf982db231f0194031f1ed428bc13e669")
+
+    set(AURORA_VDD_DOWNLOAD_DIR "${CMAKE_BINARY_DIR}/aurora_vdd")
+    set(AURORA_VDD_ZIP "${AURORA_VDD_DOWNLOAD_DIR}/vdd-${AURORA_VDD_VERSION}-${AURORA_VDD_ARCH}.zip")
+    set(AURORA_NEFCON_ZIP "${AURORA_VDD_DOWNLOAD_DIR}/nefcon-${AURORA_NEFCON_VERSION}.zip")
+    set(AURORA_VDD_BASE_URL "https://github.com/VirtualDrivers/Virtual-Display-Driver/releases/download")
+    set(AURORA_NEFCON_BASE_URL "https://github.com/nefarius/nefcon/releases/download")
+    file(DOWNLOAD
+            "${AURORA_VDD_BASE_URL}/${AURORA_VDD_VERSION}/VirtualDisplayDriver-${AURORA_VDD_ARCH}.Driver.Only.zip"
+            "${AURORA_VDD_ZIP}"
+            EXPECTED_HASH SHA256=${AURORA_VDD_SHA256}
+            TLS_VERIFY ON)
+    file(DOWNLOAD
+            "${AURORA_NEFCON_BASE_URL}/v${AURORA_NEFCON_VERSION}/nefcon_v${AURORA_NEFCON_VERSION}.zip"
+            "${AURORA_NEFCON_ZIP}"
+            EXPECTED_HASH SHA256=${AURORA_NEFCON_SHA256}
+            TLS_VERIFY ON)
+    # cmake-lint: disable=E1126
+    file(ARCHIVE_EXTRACT INPUT "${AURORA_VDD_ZIP}" DESTINATION "${AURORA_VDD_DOWNLOAD_DIR}/vdd")
+    file(ARCHIVE_EXTRACT INPUT "${AURORA_NEFCON_ZIP}" DESTINATION "${AURORA_VDD_DOWNLOAD_DIR}/nefcon")
+
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64")
+        set(AURORA_NEFCON_ARCH "ARM64")
+    else()
+        set(AURORA_NEFCON_ARCH "x64")
+    endif()
+
+    install(DIRECTORY "${AURORA_VDD_DOWNLOAD_DIR}/vdd/VirtualDisplayDriver/"
+            DESTINATION "tools/vdd"
+            COMPONENT vdd)
+    install(PROGRAMS "${AURORA_VDD_DOWNLOAD_DIR}/nefcon/${AURORA_NEFCON_ARCH}/nefconw.exe"
+            DESTINATION "tools/vdd"
+            COMPONENT vdd)
+    install(FILES "${CMAKE_SOURCE_DIR}/cmake/packaging/vdd/THIRD-PARTY-NOTICES.txt"
+            DESTINATION "tools/vdd"
+            COMPONENT vdd)
+    install(DIRECTORY "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/misc/vdd/"
+            DESTINATION "scripts"
+            COMPONENT vdd)
+endif()
+
 # Sunshine assets
 install(DIRECTORY "${SUNSHINE_SOURCE_ASSETS_DIR}/windows/assets/"
         DESTINATION "${SUNSHINE_ASSETS_DIR}"
@@ -60,8 +114,8 @@ execute_process(COMMAND cmd.exe /c mklink /J "${shaders_in_build_dest_native}" "
 set(CPACK_PACKAGE_ICON "${CMAKE_SOURCE_DIR}\\\\sunshine.ico")
 
 # The name of the directory that will be created in C:/Program files/.
-# It keeps the internal project name so existing installations and their configuration are reused.
-set(CPACK_PACKAGE_INSTALL_DIRECTORY "${CMAKE_PROJECT_NAME}")
+# migrate-config.bat copies the configuration of a previous "Program Files/Sunshine" installation.
+set(CPACK_PACKAGE_INSTALL_DIRECTORY "${PROJECT_DISPLAY_NAME}")
 
 # Name shown in the installer and in Windows "Apps & features"
 set(CPACK_PACKAGE_NAME "${PROJECT_DISPLAY_NAME}")
@@ -102,6 +156,15 @@ set(CPACK_COMPONENT_DXGI_GROUP "Tools")
 set(CPACK_COMPONENT_FIREWALL_DISPLAY_NAME "Add Firewall Exclusions")
 set(CPACK_COMPONENT_FIREWALL_DESCRIPTION "Scripts to enable or disable firewall rules.")
 set(CPACK_COMPONENT_FIREWALL_GROUP "Scripts")
+
+# optional virtual display driver, not selected by default
+if(AURORA_BUNDLE_VDD)
+    set(CPACK_COMPONENT_VDD_DISPLAY_NAME "Virtual Display Driver")
+    set(CPACK_COMPONENT_VDD_DESCRIPTION
+            "Optional virtual monitor for streaming without a physical display or HDMI dummy plug.")
+    set(CPACK_COMPONENT_VDD_GROUP "Tools")
+    set(CPACK_COMPONENT_VDD_DISABLED true)
+endif()
 
 # include specific packaging
 include(${CMAKE_MODULE_PATH}/packaging/windows_nsis.cmake)

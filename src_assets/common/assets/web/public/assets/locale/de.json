@@ -645,7 +645,7 @@
     "permission_input_help": "Wenn Aurora in der Gerätesteuerung und im Datenzugriff aktiviert ist, aber trotzdem nicht gewährt wird, entfernen Sie den Eintrag und fügen Sie die installierte Aurora App erneut hinzu. Entwicklungs-Builds benötigen eine konsistente Apple-ausgestellte Signatur-Identität, um Zugriff über Updates zu behalten.",
     "permission_input_unix": "Virtuelle Eingabegeräte",
     "permission_input_desc_unix": "Benötigt um Tastatur, Maus und Gamepad-Ereignisse von Moonlight zu senden.",
-    "permission_input_help_linux": "Erlaube Sunshines Benutzern Lese- und Schreibzugriff auf /dev/uinput (oder /dev/input/uinput). Überprüfen Sie die Gerätegruppen- und udev-Regeln. Wenn Sie den Benutzer zu einer Gruppe hinzufügen, melden Sie sich ab und wieder an, bevor Sie Aurora neu starten.",
+    "permission_input_help_linux": "Erlaube Auroras Benutzern Lese- und Schreibzugriff auf /dev/uinput (oder /dev/input/uinput). Überprüfen Sie die Gerätegruppen- und udev-Regeln. Wenn Sie den Benutzer zu einer Gruppe hinzufügen, melden Sie sich ab und wieder an, bevor Sie Aurora neu starten.",
     "permission_input_help_freebsd": "Fügen Sie Aurora's Benutzer der Eingabegruppe mit pw groupmod input -m USER hinzu, dann loggen Sie sich aus und wieder ein, bevor Sie Aurora neu starten.",
     "permission_config_directory": "Konfigurationsverzeichnis",
     "permission_config_directory_desc": "Aurora muss gelesen werden und den Zugriff auf das Konfigurationsverzeichnis neben der ausführbaren Datei erstellen.",
@@ -764,7 +764,7 @@
       "client": "Kunden",
       "tool": "Werkzeuge"
     },
-    "description": "Entdecke Clients, Werkzeuge und Integrationen, die dein Sunshine-Erlebnis verbessern.",
+    "description": "Entdecke Clients, Werkzeuge und Integrationen, die dein Aurora-Erlebnis verbessern.",
     "docs": "Texte",
     "documentation": "Dokumentation",
     "get": "Erhalten",

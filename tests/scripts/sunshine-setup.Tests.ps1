@@ -226,7 +226,7 @@ Describe "Executable wrappers" {
         }
     }
 
-    It "passes the packaged Sunshine path to the common runner" {
+    It "passes the packaged Aurora path to the common runner" {
         $script:RootDir = $TestDrive
 
         $result = Invoke-SunshineIfExist `
@@ -240,7 +240,7 @@ Describe "Executable wrappers" {
                 $Arguments -eq "--restore-nvprefs-undo" -and
                 $Description -eq "Restoring" -and
                 $Emoji -eq "*" -and
-                $ExecutableName -eq "Sunshine" -and
+                $ExecutableName -eq "Aurora" -and
                 $MissingTarget -eq "executable" -and
                 -not $FailureTarget
         }

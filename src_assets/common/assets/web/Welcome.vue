@@ -64,7 +64,7 @@
         success: false,
         loading: false,
         passwordData: {
-          newUsername: "sunshine",
+          newUsername: "aurora",
           newPassword: "",
           confirmNewPassword: "",
         },

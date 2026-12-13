@@ -1,12 +1,27 @@
 @echo off
 
-rem Get sunshine root directory
+rem Get Aurora root directory
 for %%I in ("%~dp0\..") do set "OLD_DIR=%%~fI"
 
 rem Create the config directory if it didn't already exist
 set "NEW_DIR=%OLD_DIR%\config"
 if not exist "%NEW_DIR%\" mkdir "%NEW_DIR%"
 icacls "%NEW_DIR%" /reset
+
+rem Take over the configuration of a previous installation in "Program Files\Sunshine"
+rem (Sunshine or an older Aurora build). Existing files in the Aurora config dir are never overwritten.
+set "LEGACY_CONFIG_DIR=%ProgramFiles%\Sunshine\config"
+if /I not "%OLD_DIR%"=="%ProgramFiles%\Sunshine" (
+    if exist "%LEGACY_CONFIG_DIR%\" (
+        echo Copying configuration from "%LEGACY_CONFIG_DIR%"
+        robocopy "%LEGACY_CONFIG_DIR%" "%NEW_DIR%" /E /XC /XN /XO /R:1 /W:1 /NFL /NDL /NJH /NJS /NP
+        if errorlevel 8 (
+            echo Failed to copy the previous configuration
+        ) else (
+            icacls "%NEW_DIR%" /reset /T /Q
+        )
+    )
+)
 
 rem Migrate all files that aren't already present in the config dir
 if exist "%OLD_DIR%\apps.json" (

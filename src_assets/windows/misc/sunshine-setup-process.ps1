@@ -211,10 +211,10 @@ function Invoke-ScriptIfExist {
 function Invoke-SunshineIfExist {
     <#
     .SYNOPSIS
-    Runs the packaged Sunshine executable when it exists.
+    Runs the packaged Aurora executable when it exists.
 
     .PARAMETER Arguments
-    Arguments passed to Sunshine.
+    Arguments passed to Aurora.
 
     .PARAMETER Description
     An optional description logged before execution.
@@ -234,6 +234,6 @@ function Invoke-SunshineIfExist {
         -Arguments $Arguments `
         -Description $Description `
         -Emoji $Emoji `
-        -ExecutableName "Sunshine" `
+        -ExecutableName "Aurora" `
         -MissingTarget "executable"
 }
