@@ -10,10 +10,9 @@
 name: Update Flathub repo
 permissions: {}
 
+# Aurora: release triggers removed, these jobs update LizardByte-owned package repositories.
 on:
-  release:
-    types:
-      - released
+  workflow_dispatch:
 
 concurrency:
   group: "${{ github.workflow }}-${{ github.event.release.tag_name }}"

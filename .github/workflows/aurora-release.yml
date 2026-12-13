@@ -1,0 +1,109 @@
+---
+# Publishes the installers of a successful Aurora CI run as a GitHub release.
+name: Aurora Release
+permissions: {}
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag, e.g. v2026.12.13"
+        required: true
+        type: string
+      run_id:
+        description: "Aurora CI run to publish (empty = latest successful run on master)"
+        required: false
+        type: string
+      prerelease:
+        description: "Mark as pre-release"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: aurora-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Publish release
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      INPUT_PRERELEASE: ${{ inputs.prerelease }}
+      INPUT_RUN_ID: ${{ inputs.run_id }}
+      INPUT_TAG: ${{ inputs.tag }}
+    steps:
+      - name: Select CI run
+        id: run
+        run: |
+          run_id="${INPUT_RUN_ID}"
+          if [ -z "${run_id}" ]; then
+            run_id="$(gh run list --workflow aurora-ci.yml --branch master --status success \
+              --limit 1 --json databaseId --jq '.[0].databaseId')"
+          fi
+          if [ -z "${run_id}" ]; then
+            echo "::error::No successful Aurora CI run found"
+            exit 1
+          fi
+          sha="$(gh run view "${run_id}" --json headSha,conclusion \
+            --jq 'if .conclusion == "success" then .headSha else "" end')"
+          if [ -z "${sha}" ]; then
+            echo "::error::Run ${run_id} did not succeed"
+            exit 1
+          fi
+          echo "run_id=${run_id}" >> "${GITHUB_OUTPUT}"
+          echo "sha=${sha}" >> "${GITHUB_OUTPUT}"
+
+      - name: Download installers
+        env:
+          RUN_ID: ${{ steps.run.outputs.run_id }}
+        run: |
+          gh run download "${RUN_ID}" --dir downloads --pattern 'build-*'
+          mkdir -p release
+          find downloads -type f \( -name 'Aurora-*-installer.msi' -o -name 'Aurora-*-lite.zip' \
+            -o -name '*.AppImage' \) -exec cp {} release/ \;
+          (cd release && sha256sum -- * > SHA256SUMS.txt)
+          ls -la release
+
+      - name: Write release notes
+        env:
+          RUN_ID: ${{ steps.run.outputs.run_id }}
+          SHA: ${{ steps.run.outputs.sha }}
+        run: |
+          cat > notes.md <<EOF
+          Aurora is a self-hosted game stream host for Moonlight, based on Sunshine.
+
+          ## Windows
+          * \`Aurora-Windows-AMD64-installer.msi\`: installer for most PCs (ARM64 version for Windows on ARM).
+          * Installs to \`C:\\Program Files\\Aurora\` and replaces an existing Sunshine installation,
+            keeping its settings and paired clients.
+          * Optional: select **Tools > Virtual Display Driver** in the installer for a virtual monitor.
+          * After installing, open https://localhost:47990 and create your login.
+
+          ## Linux
+          * AppImage builds for x86_64 and aarch64.
+
+          Built by Aurora CI run ${RUN_ID} from commit ${SHA}.
+          Checksums are in \`SHA256SUMS.txt\`.
+          EOF
+
+      - name: Create release
+        env:
+          SHA: ${{ steps.run.outputs.sha }}
+        run: |
+          flags=()
+          if [ "${INPUT_PRERELEASE}" = "true" ]; then
+            flags+=(--prerelease)
+          else
+            flags+=(--latest)
+          fi
+          gh release create "${INPUT_TAG}" release/* \
+            --target "${SHA}" \
+            --title "Aurora ${INPUT_TAG}" \
+            --notes-file notes.md \
+            "${flags[@]}"
