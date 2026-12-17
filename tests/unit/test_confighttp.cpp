@@ -333,6 +333,7 @@ protected:
     };
 
     server->resource["^/virtual-input-status-test$"]["GET"] = confighttp::getVirtualInputStatus;
+    server->resource["^/displays-test$"]["GET"] = confighttp::getDisplays;
     server->resource["^/permissions-test$"]["GET"] = confighttp::getPermissions;
     server->resource["^/permissions-test$"]["POST"] = confighttp::requestPermission;
     server->resource["^/pairing-test$"]["DELETE"] = confighttp::cancelPairing;
@@ -578,7 +579,8 @@ INSTANTIATE_TEST_SUITE_P(
     endpoint_request_t {"BrowseDirectory", "GET", "/browse-test", ""},
     endpoint_request_t {"PairingList", "GET", "/pairing-test", ""},
     endpoint_request_t {"PortalTokenReset", "POST", "/portal-token-reset-test", ""},
-    endpoint_request_t {"VirtualInputStatus", "GET", "/virtual-input-status-test", ""}
+    endpoint_request_t {"VirtualInputStatus", "GET", "/virtual-input-status-test", ""},
+    endpoint_request_t {"Displays", "GET", "/displays-test", ""}
   ),
   endpoint_request_name
 );
@@ -1988,6 +1990,60 @@ TEST_F(ConfigHttpTest, VirtualInputStatusReportsOnlyTheFreeDriver) {
   EXPECT_FALSE(body.contains("virtualhid"));
   ASSERT_TRUE(body.contains("vigembus"));
   EXPECT_TRUE(body.at("vigembus").contains("installed"));
+}
+
+TEST_F(ConfigHttpTest, BuildDisplayListReportsActiveAndInactiveDevices) {
+  display_device::EnumeratedDevice active;
+  active.m_device_id = "{active-id}";
+  active.m_display_name = R"(\\.\DISPLAY3)";
+  active.m_friendly_name = "Virtual Display";
+  active.m_info = display_device::EnumeratedDevice::Info {
+    .m_resolution = {1920, 1080},
+    .m_resolution_scale = 1.0,
+    .m_refresh_rate = 60.0,
+    .m_primary = false,
+    .m_origin_point = {3840, 0},
+    .m_hdr_state = std::nullopt
+  };
+
+  display_device::EnumeratedDevice inactive;
+  inactive.m_device_id = "{inactive-id}";
+  inactive.m_friendly_name = "Monitor";
+
+  const auto displays = confighttp::build_display_list({active, inactive});
+  ASSERT_TRUE(displays.is_array());
+  ASSERT_EQ(displays.size(), 2);
+  EXPECT_EQ(displays[0].at("device_id"), "{active-id}");
+  EXPECT_EQ(displays[0].at("display_name"), R"(\\.\DISPLAY3)");
+  EXPECT_EQ(displays[0].at("friendly_name"), "Virtual Display");
+  ASSERT_TRUE(displays[0].at("info").is_object());
+  EXPECT_EQ(displays[0].at("info").at("primary"), false);
+  EXPECT_EQ(displays[0].at("info").at("resolution").at("width"), 1920);
+  EXPECT_EQ(displays[0].at("info").at("resolution").at("height"), 1080);
+  EXPECT_EQ(displays[1].at("device_id"), "{inactive-id}");
+  EXPECT_TRUE(displays[1].at("info").is_null());
+}
+
+TEST_F(ConfigHttpTest, BuildDisplayListReturnsEmptyArrayWithoutDevices) {
+  const auto displays = confighttp::build_display_list({});
+  ASSERT_TRUE(displays.is_array());
+  EXPECT_TRUE(displays.empty());
+}
+
+TEST_F(ConfigHttpTest, DisplaysEndpointReturnsDisplayList) {
+  SimpleWeb::CaseInsensitiveMultimap headers;
+  headers.emplace("Authorization", create_auth_header("testuser", "testpass"));
+
+  const auto response = client->request("GET", "/displays-test", "", headers);
+  ASSERT_EQ(response->status_code, "200 OK");
+  const auto body = nlohmann::json::parse(response->content.string());
+  ASSERT_TRUE(body.contains("displays"));
+  EXPECT_TRUE(body.at("displays").is_array());
+}
+
+TEST_F(ConfigHttpTest, DisplaysEndpointRequiresAuthentication) {
+  const auto response = client->request("GET", "/displays-test");
+  EXPECT_EQ(response->status_code, "401 Unauthorized");
 }
 
 TEST_F(ConfigHttpTest, PaidDriverLicenseEndpointIsGone) {

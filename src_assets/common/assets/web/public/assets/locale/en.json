@@ -494,7 +494,14 @@
     "wan_encryption_mode_1": "Enabled for supported clients (default)",
     "wan_encryption_mode_2": "Required for all clients",
     "wan_encryption_mode_desc": "This determines when encryption will be used when streaming over the Internet. Encryption can reduce streaming performance, particularly on less powerful hosts and clients.",
-    "gamepad_macos_unsupported": "Virtual gamepads are not available on macOS because there is no free virtual gamepad driver. Keyboard and mouse input are not affected."
+    "gamepad_macos_unsupported": "Virtual gamepads are not available on macOS because there is no free virtual gamepad driver. Keyboard and mouse input are not affected.",
+    "output_name_detected": "Detected displays",
+    "output_name_automatic": "Automatic (primary display)",
+    "output_name_refresh": "Refresh",
+    "output_name_primary": "primary",
+    "output_name_inactive": "inactive",
+    "output_name_none_detected": "No displays detected. Check that the display is enabled in the Windows display settings, then click Refresh.",
+    "output_name_detect_failed": "The display list could not be loaded."
   },
   "index": {
     "permissions_missing_title": "Aurora needs permissions",

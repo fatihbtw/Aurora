@@ -25,6 +25,7 @@
 #include <boost/algorithm/string.hpp>
 #include <boost/asio/ssl/context.hpp>
 #include <boost/filesystem.hpp>
+#include <display_device/json.h>
 #include <lizardbyte/common/env.h>
 #include <nlohmann/json.hpp>
 #include <Simple-Web-Server/crypto.hpp>
@@ -2178,6 +2179,32 @@ namespace confighttp {
     send_response(response, output_tree);
   }
 
+  nlohmann::json build_display_list(const display_device::EnumeratedDeviceList &devices) {
+    bool success {false};
+    const auto serialized {display_device::toJson(devices, std::nullopt, &success)};
+    if (!success) {
+      return nlohmann::json::array();
+    }
+
+    auto displays {nlohmann::json::parse(serialized, nullptr, false)};
+    if (!displays.is_array()) {
+      return nlohmann::json::array();
+    }
+    return displays;
+  }
+
+  void getDisplays(const resp_https_t &response, const req_https_t &request) {
+    if (!authenticate(response, request)) {
+      return;
+    }
+
+    print_req(request);
+
+    nlohmann::json output_tree;
+    output_tree["displays"] = build_display_list(display_device::enumerate_devices());
+    send_response(response, output_tree);
+  }
+
   /**
    * @brief Checks whether a directory entry qualifies as an executable file.
    * @param entry The directory entry to check.
@@ -2418,6 +2445,7 @@ namespace confighttp {
     server.resource["^/api/configLocale$"]["GET"] = getLocale;
     server.resource["^/api/covers/([0-9]+)$"]["GET"] = getCover;
     server.resource["^/api/covers/upload$"]["POST"] = uploadCover;
+    server.resource["^/api/displays$"]["GET"] = getDisplays;
     server.resource["^/api/csrf-token$"]["GET"] = getCSRFToken;
     server.resource["^/api/password$"]["POST"] = savePassword;
     server.resource["^/api/pin$"]["DELETE"] = cancelPairing;

@@ -220,9 +220,9 @@ jobs:
             -DBUILD_WERROR=ON \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DSUNSHINE_ASSETS_DIR=assets \
-            -DSUNSHINE_PUBLISHER_NAME="LizardByte" \
-            -DSUNSHINE_PUBLISHER_WEBSITE="https://app.lizardbyte.dev" \
-            -DSUNSHINE_PUBLISHER_ISSUE_URL="https://app.lizardbyte.dev/support"
+            -DSUNSHINE_PUBLISHER_NAME="fatihbtw" \
+            -DSUNSHINE_PUBLISHER_WEBSITE="https://github.com/fatihbtw/Aurora" \
+            -DSUNSHINE_PUBLISHER_ISSUE_URL="https://github.com/fatihbtw/Aurora/issues"
           echo "::add-matcher::.github/matchers/gcc.json"
           ninja -C build
           echo "::remove-matcher owner=gcc::"

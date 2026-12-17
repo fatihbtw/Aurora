@@ -396,33 +396,8 @@ if ($Action -eq "install") {
         -Emoji "🛡️"
     Write-Information ""
 
-    # 4. Install service
-    $currentStep++
-    Write-Progress `
-        -Activity "Installing Aurora" `
-        -Status "Installing service" `
-        -PercentComplete (($currentStep / $totalSteps) * 100)
-    $installServiceScript = Join-Path $RootDir "scripts\install-service.bat"
-    Invoke-ScriptIfExist `
-        -ScriptPath $installServiceScript `
-        -Description "Installing Windows Service" `
-        -Emoji "⚡"
-    Write-Information ""
-
-    # 5. Configure autostart
-    $currentStep++
-    Write-Progress `
-        -Activity "Installing Aurora" `
-        -Status "Configuring autostart" `
-        -PercentComplete (($currentStep / $totalSteps) * 100)
-    $autostartScript = Join-Path $RootDir "scripts\autostart-service.bat"
-    Invoke-ScriptIfExist `
-        -ScriptPath $autostartScript `
-        -Description "Configuring autostart" `
-        -Emoji "🚀"
-    Write-Information ""
-
-    # 6. Optional Virtual Display Driver (only present when selected in the installer)
+    # 4. Optional Virtual Display Driver (only present when selected in the installer).
+    # Installed before the service starts, so Aurora sees the virtual display on its first start.
     $currentStep++
     Write-Progress `
         -Activity "Installing Aurora" `
@@ -437,6 +412,32 @@ if ($Action -eq "install") {
     } else {
         Write-LogMessage -Message "🖥️ Virtual Display Driver not selected, skipping" -Level "Step"
     }
+    Write-Information ""
+
+    # 5. Install service
+    $currentStep++
+    Write-Progress `
+        -Activity "Installing Aurora" `
+        -Status "Installing service" `
+        -PercentComplete (($currentStep / $totalSteps) * 100)
+    $installServiceScript = Join-Path $RootDir "scripts\install-service.bat"
+    Invoke-ScriptIfExist `
+        -ScriptPath $installServiceScript `
+        -Description "Installing Windows Service" `
+        -Emoji "⚡"
+    Write-Information ""
+
+    # 6. Configure autostart
+    $currentStep++
+    Write-Progress `
+        -Activity "Installing Aurora" `
+        -Status "Configuring autostart" `
+        -PercentComplete (($currentStep / $totalSteps) * 100)
+    $autostartScript = Join-Path $RootDir "scripts\autostart-service.bat"
+    Invoke-ScriptIfExist `
+        -ScriptPath $autostartScript `
+        -Description "Configuring autostart" `
+        -Emoji "🚀"
     Write-Information ""
 
     Write-Progress -Activity "Installing Aurora" -Completed
