@@ -14,6 +14,7 @@
 #include <string_view>
 
 // lib includes
+#include <display_device/types.h>
 #include <nlohmann/json.hpp>
 #include <Simple-Web-Server/server_https.hpp>
 
@@ -229,6 +230,25 @@ namespace confighttp {
   nlohmann::json get_vigembus_driver_status();
 
   void getVirtualInputStatus(const resp_https_t &response, const req_https_t &request);
+
+  /**
+   * @brief Convert enumerated display devices to the JSON list used by the Web UI.
+   *
+   * @param devices Display devices reported by the display device API.
+   * @return JSON array with one object per device (`device_id`, `display_name`, `friendly_name`, `info`, ...).
+   *         Inactive devices have a `null` info object.
+   */
+  nlohmann::json build_display_list(const display_device::EnumeratedDeviceList &devices);
+
+  /**
+   * @brief Return the display devices currently known to the host.
+   *
+   * @param response The HTTP response object.
+   * @param request The HTTP request object.
+   *
+   * @api_examples{/api/displays|:| GET|:| null}
+   */
+  void getDisplays(const resp_https_t &response, const req_https_t &request);
 
   /**
    * @brief Return the host's permission statuses to the Web UI.
