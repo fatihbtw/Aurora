@@ -225,21 +225,21 @@ namespace platf::publish {
      */
     mdns_registration_t() {
       if (service(true, existing_instance)) {
-        BOOST_LOG(error) << "Unable to register Sunshine mDNS service"sv;
+        BOOST_LOG(error) << "Unable to register " PROJECT_DISPLAY_NAME " mDNS service"sv;
         return;
       }
 
-      BOOST_LOG(info) << "Registered Sunshine mDNS service"sv;
+      BOOST_LOG(info) << "Registered " PROJECT_DISPLAY_NAME " mDNS service"sv;
     }
 
     ~mdns_registration_t() override {
       if (existing_instance) {
         if (service(false, existing_instance)) {
-          BOOST_LOG(error) << "Unable to unregister Sunshine mDNS service"sv;
+          BOOST_LOG(error) << "Unable to unregister " PROJECT_DISPLAY_NAME " mDNS service"sv;
           return;
         }
 
-        BOOST_LOG(info) << "Unregistered Sunshine mDNS service"sv;
+        BOOST_LOG(info) << "Unregistered " PROJECT_DISPLAY_NAME " mDNS service"sv;
       }
     }
 
